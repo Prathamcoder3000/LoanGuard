@@ -1,0 +1,10 @@
+{
+  "description": "Estimate loan approval outcomes from applicant and financial details, track prediction history, and explore sample insights in a responsive fintech dashboard.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
