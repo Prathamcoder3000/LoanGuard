@@ -19,3 +19,30 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# Python & ML Environments
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+*.joblib
+*.pkl
+
+# Local Secrets & IDE
+.DS_Store
+Thumbs.db
+
+# Large local datasets - do not commit to Git
+/data/raw/credit_risk_50M.parquet
+
+# Generated build output
+/dist/
+/frontend/dist/
+
+# Dependencies
+/node_modules/
+/frontend/node_modules/

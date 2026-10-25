@@ -30,17 +30,29 @@ LoanGuard is an intuitive, modern financial analytics and risk assessment dashbo
 ## 📂 Project Structure
 
 ```text
-Build LoanGuard Prediction Dashboard/
-├── public/                 # Static assets & favicon
-├── src/
-│   ├── App.tsx             # Primary dashboard application, views & prediction logic
-│   ├── index.css           # Global stylesheet & Tailwind CSS v4 design tokens
-│   ├── main.tsx            # React application entrypoint
-│   └── vite-env.d.ts       # Vite TypeScript type declarations
-├── index.html              # Vite HTML entry template
-├── package.json            # Project dependencies & scripts
-├── tsconfig.json           # TypeScript configuration
-└── vite.config.ts          # Vite build & development server configuration
+LoanGuard/
+├── frontend/               # Dedicated React + Vite frontend
+│   ├── public/             # Static assets & favicon
+│   ├── src/                # Modular application source code
+│   │   ├── components/     # UI, form, layout, and view components
+│   │   ├── services/       # Prediction service abstraction
+│   │   ├── types/          # TypeScript interface definitions
+│   │   ├── utils/          # Finance calculations & storage
+│   │   ├── App.tsx         # Root orchestrator
+│   │   ├── main.tsx        # React application entrypoint
+│   │   └── index.css       # Tailwind CSS v4 design tokens
+│   ├── index.html          # Vite HTML entry template
+│   ├── package.json        # Frontend package configuration
+│   ├── tsconfig.json       # TypeScript configuration
+│   └── vite.config.ts      # Vite build & development configuration
+├── backend/                # Planned Python FastAPI service (Phase 6)
+├── ml/                     # Planned ML pipelines & notebooks (Phases 3-5)
+├── data/                   # Raw and processed datasets (Phases 2-3)
+├── docs/                   # System architecture documentation
+├── tests/                  # Automated test suites
+├── scripts/                # Utility & automation scripts
+├── package.json            # Root workspace configuration
+└── README.md
 ```
 
 ---

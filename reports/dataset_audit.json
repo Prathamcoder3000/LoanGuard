@@ -1,0 +1,1093 @@
+{
+  "status": "success",
+  "raw_dir": "D:\\ML Project\\LoanGuard-\\data\\raw",
+  "dataset_count": 4,
+  "datasets": {
+    "Full_Dataset_50000.csv": {
+      "file_name": "Full_Dataset_50000.csv",
+      "file_size_bytes": 4013507,
+      "status": "success",
+      "row_count": 50000,
+      "column_count": 14,
+      "columns": [
+        "Applicant_ID",
+        "Age",
+        "Gender",
+        "Married",
+        "Dependents",
+        "Education",
+        "Self_Employed",
+        "ApplicantIncome",
+        "CoapplicantIncome",
+        "LoanAmount",
+        "Loan_Term_Months",
+        "Credit_History",
+        "Property_Area",
+        "Loan_Status"
+      ],
+      "dtypes": {
+        "Applicant_ID": "str",
+        "Age": "int64",
+        "Gender": "str",
+        "Married": "str",
+        "Dependents": "str",
+        "Education": "str",
+        "Self_Employed": "str",
+        "ApplicantIncome": "int64",
+        "CoapplicantIncome": "int64",
+        "LoanAmount": "int64",
+        "Loan_Term_Months": "int64",
+        "Credit_History": "int64",
+        "Property_Area": "str",
+        "Loan_Status": "str"
+      },
+      "missing_counts": {
+        "Applicant_ID": 0,
+        "Age": 0,
+        "Gender": 0,
+        "Married": 0,
+        "Dependents": 0,
+        "Education": 0,
+        "Self_Employed": 0,
+        "ApplicantIncome": 0,
+        "CoapplicantIncome": 0,
+        "LoanAmount": 0,
+        "Loan_Term_Months": 0,
+        "Credit_History": 0,
+        "Property_Area": 0,
+        "Loan_Status": 0
+      },
+      "missing_percentages": {
+        "Applicant_ID": 0.0,
+        "Age": 0.0,
+        "Gender": 0.0,
+        "Married": 0.0,
+        "Dependents": 0.0,
+        "Education": 0.0,
+        "Self_Employed": 0.0,
+        "ApplicantIncome": 0.0,
+        "CoapplicantIncome": 0.0,
+        "LoanAmount": 0.0,
+        "Loan_Term_Months": 0.0,
+        "Credit_History": 0.0,
+        "Property_Area": 0.0,
+        "Loan_Status": 0.0
+      },
+      "total_missing_cells": 0,
+      "exact_duplicates": 0,
+      "target_info": {
+        "target_column": "Loan_Status",
+        "target_counts": {
+          "Approved": 27673,
+          "Rejected": 22327
+        },
+        "target_proportions": {
+          "Approved": 0.5535,
+          "Rejected": 0.4465
+        },
+        "missing_target_count": 0
+      },
+      "numeric_stats": {
+        "Age": {
+          "min": 21.0,
+          "25%": 31.0,
+          "50%": 41.0,
+          "75%": 50.0,
+          "max": 60.0,
+          "mean": 40.51,
+          "std": 11.51,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "ApplicantIncome": {
+          "min": 15003.0,
+          "25%": 73734.5,
+          "50%": 132610.5,
+          "75%": 191633.0,
+          "max": 249998.0,
+          "mean": 132494.36,
+          "std": 67975.04,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "CoapplicantIncome": {
+          "min": 0.0,
+          "25%": 30541.75,
+          "50%": 60177.5,
+          "75%": 90288.75,
+          "max": 119995.0,
+          "mean": 60228.91,
+          "std": 34556.06,
+          "zeros_count": 1,
+          "negative_count": 0
+        },
+        "LoanAmount": {
+          "min": 50004.0,
+          "25%": 286268.75,
+          "50%": 524248.0,
+          "75%": 761879.5,
+          "max": 999993.0,
+          "mean": 523966.3,
+          "std": 274518.18,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "Loan_Term_Months": {
+          "min": 120.0,
+          "25%": 180.0,
+          "50%": 240.0,
+          "75%": 300.0,
+          "max": 360.0,
+          "mean": 240.36,
+          "std": 84.92,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "Credit_History": {
+          "min": 0.0,
+          "25%": 0.0,
+          "50%": 0.0,
+          "75%": 1.0,
+          "max": 1.0,
+          "mean": 0.5,
+          "std": 0.5,
+          "zeros_count": 25211,
+          "negative_count": 0
+        }
+      },
+      "categorical_stats": {
+        "Applicant_ID": {
+          "unique_count": 50000,
+          "null_count": 0,
+          "top_values": {
+            "APP00001": 1,
+            "APP00002": 1,
+            "APP00003": 1,
+            "APP00004": 1,
+            "APP00005": 1,
+            "APP00006": 1,
+            "APP00007": 1,
+            "APP00008": 1,
+            "APP00009": 1,
+            "APP00010": 1
+          }
+        },
+        "Gender": {
+          "unique_count": 2,
+          "null_count": 0,
+          "top_values": {
+            "Female": 25090,
+            "Male": 24910
+          }
+        },
+        "Married": {
+          "unique_count": 2,
+          "null_count": 0,
+          "top_values": {
+            "Yes": 25155,
+            "No": 24845
+          }
+        },
+        "Dependents": {
+          "unique_count": 4,
+          "null_count": 0,
+          "top_values": {
+            "1": 12538,
+            "0": 12511,
+            "2": 12483,
+            "3+": 12468
+          }
+        },
+        "Education": {
+          "unique_count": 2,
+          "null_count": 0,
+          "top_values": {
+            "Not Graduate": 25125,
+            "Graduate": 24875
+          }
+        },
+        "Self_Employed": {
+          "unique_count": 2,
+          "null_count": 0,
+          "top_values": {
+            "No": 25221,
+            "Yes": 24779
+          }
+        },
+        "Property_Area": {
+          "unique_count": 3,
+          "null_count": 0,
+          "top_values": {
+            "Semiurban": 16811,
+            "Rural": 16717,
+            "Urban": 16472
+          }
+        },
+        "Loan_Status": {
+          "unique_count": 2,
+          "null_count": 0,
+          "top_values": {
+            "Approved": 27673,
+            "Rejected": 22327
+          }
+        }
+      },
+      "quality_flags": [],
+      "sample_head": [
+        {
+          "Applicant_ID": "APP00001",
+          "Age": 59,
+          "Gender": "Male",
+          "Married": "Yes",
+          "Dependents": "3+",
+          "Education": "Not Graduate",
+          "Self_Employed": "No",
+          "ApplicantIncome": 64071,
+          "CoapplicantIncome": 104991,
+          "LoanAmount": 314504,
+          "Loan_Term_Months": 360,
+          "Credit_History": 1,
+          "Property_Area": "Urban",
+          "Loan_Status": "Approved"
+        },
+        {
+          "Applicant_ID": "APP00002",
+          "Age": 49,
+          "Gender": "Male",
+          "Married": "No",
+          "Dependents": "0",
+          "Education": "Not Graduate",
+          "Self_Employed": "Yes",
+          "ApplicantIncome": 126384,
+          "CoapplicantIncome": 29650,
+          "LoanAmount": 187921,
+          "Loan_Term_Months": 240,
+          "Credit_History": 1,
+          "Property_Area": "Rural",
+          "Loan_Status": "Approved"
+        },
+        {
+          "Applicant_ID": "APP00003",
+          "Age": 35,
+          "Gender": "Female",
+          "Married": "Yes",
+          "Dependents": "3+",
+          "Education": "Not Graduate",
+          "Self_Employed": "Yes",
+          "ApplicantIncome": 88773,
+          "CoapplicantIncome": 104847,
+          "LoanAmount": 137870,
+          "Loan_Term_Months": 360,
+          "Credit_History": 0,
+          "Property_Area": "Urban",
+          "Loan_Status": "Rejected"
+        }
+      ]
+    },
+    "loan_data.csv": {
+      "file_name": "loan_data.csv",
+      "file_size_bytes": 751253,
+      "status": "success",
+      "row_count": 9578,
+      "column_count": 14,
+      "columns": [
+        "credit.policy",
+        "purpose",
+        "int.rate",
+        "installment",
+        "log.annual.inc",
+        "dti",
+        "fico",
+        "days.with.cr.line",
+        "revol.bal",
+        "revol.util",
+        "inq.last.6mths",
+        "delinq.2yrs",
+        "pub.rec",
+        "not.fully.paid"
+      ],
+      "dtypes": {
+        "credit.policy": "int64",
+        "purpose": "str",
+        "int.rate": "float64",
+        "installment": "float64",
+        "log.annual.inc": "float64",
+        "dti": "float64",
+        "fico": "int64",
+        "days.with.cr.line": "float64",
+        "revol.bal": "int64",
+        "revol.util": "float64",
+        "inq.last.6mths": "int64",
+        "delinq.2yrs": "int64",
+        "pub.rec": "int64",
+        "not.fully.paid": "int64"
+      },
+      "missing_counts": {
+        "credit.policy": 0,
+        "purpose": 0,
+        "int.rate": 0,
+        "installment": 0,
+        "log.annual.inc": 0,
+        "dti": 0,
+        "fico": 0,
+        "days.with.cr.line": 0,
+        "revol.bal": 0,
+        "revol.util": 0,
+        "inq.last.6mths": 0,
+        "delinq.2yrs": 0,
+        "pub.rec": 0,
+        "not.fully.paid": 0
+      },
+      "missing_percentages": {
+        "credit.policy": 0.0,
+        "purpose": 0.0,
+        "int.rate": 0.0,
+        "installment": 0.0,
+        "log.annual.inc": 0.0,
+        "dti": 0.0,
+        "fico": 0.0,
+        "days.with.cr.line": 0.0,
+        "revol.bal": 0.0,
+        "revol.util": 0.0,
+        "inq.last.6mths": 0.0,
+        "delinq.2yrs": 0.0,
+        "pub.rec": 0.0,
+        "not.fully.paid": 0.0
+      },
+      "total_missing_cells": 0,
+      "exact_duplicates": 0,
+      "target_info": {
+        "target_column": "not.fully.paid",
+        "target_counts": {
+          "0": 8045,
+          "1": 1533
+        },
+        "target_proportions": {
+          "0": 0.8399,
+          "1": 0.1601
+        },
+        "missing_target_count": 0
+      },
+      "numeric_stats": {
+        "credit.policy": {
+          "min": 0.0,
+          "25%": 1.0,
+          "50%": 1.0,
+          "75%": 1.0,
+          "max": 1.0,
+          "mean": 0.8,
+          "std": 0.4,
+          "zeros_count": 1868,
+          "negative_count": 0
+        },
+        "int.rate": {
+          "min": 0.06,
+          "25%": 0.1,
+          "50%": 0.12,
+          "75%": 0.14,
+          "max": 0.22,
+          "mean": 0.12,
+          "std": 0.03,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "installment": {
+          "min": 15.67,
+          "25%": 163.77,
+          "50%": 268.95,
+          "75%": 432.76,
+          "max": 940.14,
+          "mean": 319.09,
+          "std": 207.07,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "log.annual.inc": {
+          "min": 7.55,
+          "25%": 10.56,
+          "50%": 10.93,
+          "75%": 11.29,
+          "max": 14.53,
+          "mean": 10.93,
+          "std": 0.61,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "dti": {
+          "min": 0.0,
+          "25%": 7.21,
+          "50%": 12.66,
+          "75%": 17.95,
+          "max": 29.96,
+          "mean": 12.61,
+          "std": 6.88,
+          "zeros_count": 89,
+          "negative_count": 0
+        },
+        "fico": {
+          "min": 612.0,
+          "25%": 682.0,
+          "50%": 707.0,
+          "75%": 737.0,
+          "max": 827.0,
+          "mean": 710.85,
+          "std": 37.97,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "days.with.cr.line": {
+          "min": 178.96,
+          "25%": 2820.0,
+          "50%": 4139.96,
+          "75%": 5730.0,
+          "max": 17639.96,
+          "mean": 4560.77,
+          "std": 2496.93,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "revol.bal": {
+          "min": 0.0,
+          "25%": 3187.0,
+          "50%": 8596.0,
+          "75%": 18249.5,
+          "max": 1207359.0,
+          "mean": 16913.96,
+          "std": 33756.19,
+          "zeros_count": 321,
+          "negative_count": 0
+        },
+        "revol.util": {
+          "min": 0.0,
+          "25%": 22.6,
+          "50%": 46.3,
+          "75%": 70.9,
+          "max": 119.0,
+          "mean": 46.8,
+          "std": 29.01,
+          "zeros_count": 297,
+          "negative_count": 0
+        },
+        "inq.last.6mths": {
+          "min": 0.0,
+          "25%": 0.0,
+          "50%": 1.0,
+          "75%": 2.0,
+          "max": 33.0,
+          "mean": 1.58,
+          "std": 2.2,
+          "zeros_count": 3637,
+          "negative_count": 0
+        },
+        "delinq.2yrs": {
+          "min": 0.0,
+          "25%": 0.0,
+          "50%": 0.0,
+          "75%": 0.0,
+          "max": 13.0,
+          "mean": 0.16,
+          "std": 0.55,
+          "zeros_count": 8458,
+          "negative_count": 0
+        },
+        "pub.rec": {
+          "min": 0.0,
+          "25%": 0.0,
+          "50%": 0.0,
+          "75%": 0.0,
+          "max": 5.0,
+          "mean": 0.06,
+          "std": 0.26,
+          "zeros_count": 9019,
+          "negative_count": 0
+        },
+        "not.fully.paid": {
+          "min": 0.0,
+          "25%": 0.0,
+          "50%": 0.0,
+          "75%": 0.0,
+          "max": 1.0,
+          "mean": 0.16,
+          "std": 0.37,
+          "zeros_count": 8045,
+          "negative_count": 0
+        }
+      },
+      "categorical_stats": {
+        "purpose": {
+          "unique_count": 7,
+          "null_count": 0,
+          "top_values": {
+            "debt_consolidation": 3957,
+            "all_other": 2331,
+            "credit_card": 1262,
+            "home_improvement": 629,
+            "small_business": 619,
+            "major_purchase": 437,
+            "educational": 343
+          }
+        }
+      },
+      "quality_flags": [],
+      "sample_head": [
+        {
+          "credit.policy": 1,
+          "purpose": "debt_consolidation",
+          "int.rate": 0.1189,
+          "installment": 829.1,
+          "log.annual.inc": 11.35040654,
+          "dti": 19.48,
+          "fico": 737,
+          "days.with.cr.line": 5639.958333,
+          "revol.bal": 28854,
+          "revol.util": 52.1,
+          "inq.last.6mths": 0,
+          "delinq.2yrs": 0,
+          "pub.rec": 0,
+          "not.fully.paid": 0
+        },
+        {
+          "credit.policy": 1,
+          "purpose": "credit_card",
+          "int.rate": 0.1071,
+          "installment": 228.22,
+          "log.annual.inc": 11.08214255,
+          "dti": 14.29,
+          "fico": 707,
+          "days.with.cr.line": 2760.0,
+          "revol.bal": 33623,
+          "revol.util": 76.7,
+          "inq.last.6mths": 0,
+          "delinq.2yrs": 0,
+          "pub.rec": 0,
+          "not.fully.paid": 0
+        },
+        {
+          "credit.policy": 1,
+          "purpose": "debt_consolidation",
+          "int.rate": 0.1357,
+          "installment": 366.86,
+          "log.annual.inc": 10.37349118,
+          "dti": 11.63,
+          "fico": 682,
+          "days.with.cr.line": 4710.0,
+          "revol.bal": 3511,
+          "revol.util": 25.6,
+          "inq.last.6mths": 1,
+          "delinq.2yrs": 0,
+          "pub.rec": 0,
+          "not.fully.paid": 0
+        }
+      ]
+    },
+    "test_Y3wMUE5_7gLdaTN.csv": {
+      "file_name": "test_Y3wMUE5_7gLdaTN.csv",
+      "file_size_bytes": 21957,
+      "status": "success",
+      "row_count": 367,
+      "column_count": 12,
+      "columns": [
+        "Loan_ID",
+        "Gender",
+        "Married",
+        "Dependents",
+        "Education",
+        "Self_Employed",
+        "ApplicantIncome",
+        "CoapplicantIncome",
+        "LoanAmount",
+        "Loan_Amount_Term",
+        "Credit_History",
+        "Property_Area"
+      ],
+      "dtypes": {
+        "Loan_ID": "str",
+        "Gender": "str",
+        "Married": "str",
+        "Dependents": "str",
+        "Education": "str",
+        "Self_Employed": "str",
+        "ApplicantIncome": "int64",
+        "CoapplicantIncome": "int64",
+        "LoanAmount": "float64",
+        "Loan_Amount_Term": "float64",
+        "Credit_History": "float64",
+        "Property_Area": "str"
+      },
+      "missing_counts": {
+        "Loan_ID": 0,
+        "Gender": 11,
+        "Married": 0,
+        "Dependents": 10,
+        "Education": 0,
+        "Self_Employed": 23,
+        "ApplicantIncome": 0,
+        "CoapplicantIncome": 0,
+        "LoanAmount": 5,
+        "Loan_Amount_Term": 6,
+        "Credit_History": 29,
+        "Property_Area": 0
+      },
+      "missing_percentages": {
+        "Loan_ID": 0.0,
+        "Gender": 3.0,
+        "Married": 0.0,
+        "Dependents": 2.72,
+        "Education": 0.0,
+        "Self_Employed": 6.27,
+        "ApplicantIncome": 0.0,
+        "CoapplicantIncome": 0.0,
+        "LoanAmount": 1.36,
+        "Loan_Amount_Term": 1.63,
+        "Credit_History": 7.9,
+        "Property_Area": 0.0
+      },
+      "total_missing_cells": 84,
+      "exact_duplicates": 0,
+      "target_info": {
+        "target_column": null
+      },
+      "numeric_stats": {
+        "ApplicantIncome": {
+          "min": 0.0,
+          "25%": 2864.0,
+          "50%": 3786.0,
+          "75%": 5060.0,
+          "max": 72529.0,
+          "mean": 4805.6,
+          "std": 4910.69,
+          "zeros_count": 2,
+          "negative_count": 0
+        },
+        "CoapplicantIncome": {
+          "min": 0.0,
+          "25%": 0.0,
+          "50%": 1025.0,
+          "75%": 2430.5,
+          "max": 24000.0,
+          "mean": 1569.58,
+          "std": 2334.23,
+          "zeros_count": 156,
+          "negative_count": 0
+        },
+        "LoanAmount": {
+          "min": 28.0,
+          "25%": 100.25,
+          "50%": 125.0,
+          "75%": 158.0,
+          "max": 550.0,
+          "mean": 136.13,
+          "std": 61.37,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "Loan_Amount_Term": {
+          "min": 6.0,
+          "25%": 360.0,
+          "50%": 360.0,
+          "75%": 360.0,
+          "max": 480.0,
+          "mean": 342.54,
+          "std": 65.16,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "Credit_History": {
+          "min": 0.0,
+          "25%": 1.0,
+          "50%": 1.0,
+          "75%": 1.0,
+          "max": 1.0,
+          "mean": 0.83,
+          "std": 0.38,
+          "zeros_count": 59,
+          "negative_count": 0
+        }
+      },
+      "categorical_stats": {
+        "Loan_ID": {
+          "unique_count": 367,
+          "null_count": 0,
+          "top_values": {
+            "LP001015": 1,
+            "LP001022": 1,
+            "LP001031": 1,
+            "LP001035": 1,
+            "LP001051": 1,
+            "LP001054": 1,
+            "LP001055": 1,
+            "LP001056": 1,
+            "LP001059": 1,
+            "LP001067": 1
+          }
+        },
+        "Gender": {
+          "unique_count": 2,
+          "null_count": 11,
+          "top_values": {
+            "Male": 286,
+            "Female": 70,
+            "nan": 11
+          }
+        },
+        "Married": {
+          "unique_count": 2,
+          "null_count": 0,
+          "top_values": {
+            "Yes": 233,
+            "No": 134
+          }
+        },
+        "Dependents": {
+          "unique_count": 4,
+          "null_count": 10,
+          "top_values": {
+            "0": 200,
+            "2": 59,
+            "1": 58,
+            "3+": 40,
+            "nan": 10
+          }
+        },
+        "Education": {
+          "unique_count": 2,
+          "null_count": 0,
+          "top_values": {
+            "Graduate": 283,
+            "Not Graduate": 84
+          }
+        },
+        "Self_Employed": {
+          "unique_count": 2,
+          "null_count": 23,
+          "top_values": {
+            "No": 307,
+            "Yes": 37,
+            "nan": 23
+          }
+        },
+        "Property_Area": {
+          "unique_count": 3,
+          "null_count": 0,
+          "top_values": {
+            "Urban": 140,
+            "Semiurban": 116,
+            "Rural": 111
+          }
+        }
+      },
+      "quality_flags": [],
+      "sample_head": [
+        {
+          "Loan_ID": "LP001015",
+          "Gender": "Male",
+          "Married": "Yes",
+          "Dependents": "0",
+          "Education": "Graduate",
+          "Self_Employed": "No",
+          "ApplicantIncome": 5720,
+          "CoapplicantIncome": 0,
+          "LoanAmount": 110.0,
+          "Loan_Amount_Term": 360.0,
+          "Credit_History": 1.0,
+          "Property_Area": "Urban"
+        },
+        {
+          "Loan_ID": "LP001022",
+          "Gender": "Male",
+          "Married": "Yes",
+          "Dependents": "1",
+          "Education": "Graduate",
+          "Self_Employed": "No",
+          "ApplicantIncome": 3076,
+          "CoapplicantIncome": 1500,
+          "LoanAmount": 126.0,
+          "Loan_Amount_Term": 360.0,
+          "Credit_History": 1.0,
+          "Property_Area": "Urban"
+        },
+        {
+          "Loan_ID": "LP001031",
+          "Gender": "Male",
+          "Married": "Yes",
+          "Dependents": "2",
+          "Education": "Graduate",
+          "Self_Employed": "No",
+          "ApplicantIncome": 5000,
+          "CoapplicantIncome": 1800,
+          "LoanAmount": 208.0,
+          "Loan_Amount_Term": 360.0,
+          "Credit_History": 1.0,
+          "Property_Area": "Urban"
+        }
+      ]
+    },
+    "train_u6lujuX_CVtuZ9i.csv": {
+      "file_name": "train_u6lujuX_CVtuZ9i.csv",
+      "file_size_bytes": 38013,
+      "status": "success",
+      "row_count": 614,
+      "column_count": 13,
+      "columns": [
+        "Loan_ID",
+        "Gender",
+        "Married",
+        "Dependents",
+        "Education",
+        "Self_Employed",
+        "ApplicantIncome",
+        "CoapplicantIncome",
+        "LoanAmount",
+        "Loan_Amount_Term",
+        "Credit_History",
+        "Property_Area",
+        "Loan_Status"
+      ],
+      "dtypes": {
+        "Loan_ID": "str",
+        "Gender": "str",
+        "Married": "str",
+        "Dependents": "str",
+        "Education": "str",
+        "Self_Employed": "str",
+        "ApplicantIncome": "int64",
+        "CoapplicantIncome": "float64",
+        "LoanAmount": "float64",
+        "Loan_Amount_Term": "float64",
+        "Credit_History": "float64",
+        "Property_Area": "str",
+        "Loan_Status": "str"
+      },
+      "missing_counts": {
+        "Loan_ID": 0,
+        "Gender": 13,
+        "Married": 3,
+        "Dependents": 15,
+        "Education": 0,
+        "Self_Employed": 32,
+        "ApplicantIncome": 0,
+        "CoapplicantIncome": 0,
+        "LoanAmount": 22,
+        "Loan_Amount_Term": 14,
+        "Credit_History": 50,
+        "Property_Area": 0,
+        "Loan_Status": 0
+      },
+      "missing_percentages": {
+        "Loan_ID": 0.0,
+        "Gender": 2.12,
+        "Married": 0.49,
+        "Dependents": 2.44,
+        "Education": 0.0,
+        "Self_Employed": 5.21,
+        "ApplicantIncome": 0.0,
+        "CoapplicantIncome": 0.0,
+        "LoanAmount": 3.58,
+        "Loan_Amount_Term": 2.28,
+        "Credit_History": 8.14,
+        "Property_Area": 0.0,
+        "Loan_Status": 0.0
+      },
+      "total_missing_cells": 149,
+      "exact_duplicates": 0,
+      "target_info": {
+        "target_column": "Loan_Status",
+        "target_counts": {
+          "Y": 422,
+          "N": 192
+        },
+        "target_proportions": {
+          "Y": 0.6873,
+          "N": 0.3127
+        },
+        "missing_target_count": 0
+      },
+      "numeric_stats": {
+        "ApplicantIncome": {
+          "min": 150.0,
+          "25%": 2877.5,
+          "50%": 3812.5,
+          "75%": 5795.0,
+          "max": 81000.0,
+          "mean": 5403.46,
+          "std": 6109.04,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "CoapplicantIncome": {
+          "min": 0.0,
+          "25%": 0.0,
+          "50%": 1188.5,
+          "75%": 2297.25,
+          "max": 41667.0,
+          "mean": 1621.25,
+          "std": 2926.25,
+          "zeros_count": 273,
+          "negative_count": 0
+        },
+        "LoanAmount": {
+          "min": 9.0,
+          "25%": 100.0,
+          "50%": 128.0,
+          "75%": 168.0,
+          "max": 700.0,
+          "mean": 146.41,
+          "std": 85.59,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "Loan_Amount_Term": {
+          "min": 12.0,
+          "25%": 360.0,
+          "50%": 360.0,
+          "75%": 360.0,
+          "max": 480.0,
+          "mean": 342.0,
+          "std": 65.12,
+          "zeros_count": 0,
+          "negative_count": 0
+        },
+        "Credit_History": {
+          "min": 0.0,
+          "25%": 1.0,
+          "50%": 1.0,
+          "75%": 1.0,
+          "max": 1.0,
+          "mean": 0.84,
+          "std": 0.36,
+          "zeros_count": 89,
+          "negative_count": 0
+        }
+      },
+      "categorical_stats": {
+        "Loan_ID": {
+          "unique_count": 614,
+          "null_count": 0,
+          "top_values": {
+            "LP001002": 1,
+            "LP001003": 1,
+            "LP001005": 1,
+            "LP001006": 1,
+            "LP001008": 1,
+            "LP001011": 1,
+            "LP001013": 1,
+            "LP001014": 1,
+            "LP001018": 1,
+            "LP001020": 1
+          }
+        },
+        "Gender": {
+          "unique_count": 2,
+          "null_count": 13,
+          "top_values": {
+            "Male": 489,
+            "Female": 112,
+            "nan": 13
+          }
+        },
+        "Married": {
+          "unique_count": 2,
+          "null_count": 3,
+          "top_values": {
+            "Yes": 398,
+            "No": 213,
+            "nan": 3
+          }
+        },
+        "Dependents": {
+          "unique_count": 4,
+          "null_count": 15,
+          "top_values": {
+            "0": 345,
+            "1": 102,
+            "2": 101,
+            "3+": 51,
+            "nan": 15
+          }
+        },
+        "Education": {
+          "unique_count": 2,
+          "null_count": 0,
+          "top_values": {
+            "Graduate": 480,
+            "Not Graduate": 134
+          }
+        },
+        "Self_Employed": {
+          "unique_count": 2,
+          "null_count": 32,
+          "top_values": {
+            "No": 500,
+            "Yes": 82,
+            "nan": 32
+          }
+        },
+        "Property_Area": {
+          "unique_count": 3,
+          "null_count": 0,
+          "top_values": {
+            "Semiurban": 233,
+            "Urban": 202,
+            "Rural": 179
+          }
+        },
+        "Loan_Status": {
+          "unique_count": 2,
+          "null_count": 0,
+          "top_values": {
+            "Y": 422,
+            "N": 192
+          }
+        }
+      },
+      "quality_flags": [],
+      "sample_head": [
+        {
+          "Loan_ID": "LP001002",
+          "Gender": "Male",
+          "Married": "No",
+          "Dependents": "0",
+          "Education": "Graduate",
+          "Self_Employed": "No",
+          "ApplicantIncome": 5849,
+          "CoapplicantIncome": 0.0,
+          "LoanAmount": null,
+          "Loan_Amount_Term": 360.0,
+          "Credit_History": 1.0,
+          "Property_Area": "Urban",
+          "Loan_Status": "Y"
+        },
+        {
+          "Loan_ID": "LP001003",
+          "Gender": "Male",
+          "Married": "Yes",
+          "Dependents": "1",
+          "Education": "Graduate",
+          "Self_Employed": "No",
+          "ApplicantIncome": 4583,
+          "CoapplicantIncome": 1508.0,
+          "LoanAmount": 128.0,
+          "Loan_Amount_Term": 360.0,
+          "Credit_History": 1.0,
+          "Property_Area": "Rural",
+          "Loan_Status": "N"
+        },
+        {
+          "Loan_ID": "LP001005",
+          "Gender": "Male",
+          "Married": "Yes",
+          "Dependents": "0",
+          "Education": "Graduate",
+          "Self_Employed": "Yes",
+          "ApplicantIncome": 3000,
+          "CoapplicantIncome": 0.0,
+          "LoanAmount": 66.0,
+          "Loan_Amount_Term": 360.0,
+          "Credit_History": 1.0,
+          "Property_Area": "Urban",
+          "Loan_Status": "Y"
+        }
+      ]
+    }
+  }
+}

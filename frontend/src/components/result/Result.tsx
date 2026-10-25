@@ -1,0 +1,115 @@
+import type { Application, Page } from '../../types'
+import { Check, Clock3, Plus, X } from 'lucide-react'
+import { Badge } from '../common/Badge'
+import { CardHead } from '../common/CardHead'
+import { formatINR } from '../../utils/finance'
+
+type ResultProps = {
+  app: Application
+  go: (p: Page) => void
+}
+
+export function Result({ app, go }: ResultProps) {
+  const approved = app.outcome === 'Approved'
+
+  return (
+    <div className="result-wrap">
+      <div className={`result-hero ${approved ? 'approved' : 'declined'}`}>
+        <div className="result-symbol" aria-hidden="true">
+          {approved ? <Check /> : <X />}
+        </div>
+        <span className="eyebrow">DEMO PREDICTION RESULT</span>
+        <h1>{app.outcome}</h1>
+        <p>
+          {approved
+            ? 'The application meets the current demo heuristic criteria.'
+            : 'The application does not meet the current demo heuristic criteria.'}
+        </p>
+        <div className="score-line">
+          <span style={{ width: `${app.score}%` }} />
+        </div>
+        <div className="score-meta">
+          <strong>Demo score: {app.score}/100</strong>
+          <Badge
+            text={`${app.risk} risk`}
+            tone={app.risk === 'Low' ? 'green' : app.risk === 'High' ? 'red' : 'amber'}
+          />
+        </div>
+      </div>
+
+      <div className="result-grid">
+        <div className="card">
+          <CardHead
+            title="What influenced this result"
+            subtitle="Rule-based demo factors, not ML feature importance"
+          />
+          <div className="factors">
+            <Factor
+              good={app.credit === 'Good'}
+              title="Credit context"
+              text={`${app.credit} credit history selected`}
+            />
+            <Factor
+              good={app.income >= 50000}
+              title="Household income"
+              text={`${formatINR(app.income)} per month`}
+            />
+            <Factor
+              good={app.amount <= 25}
+              title="Requested amount"
+              text={`${formatINR(app.amount * 100000)} over ${app.term / 12} years`}
+            />
+            <Factor
+              good={app.zone !== 'Rural'}
+              title="Property zone"
+              text={`${app.zone} property area`}
+            />
+          </div>
+        </div>
+
+        <div className="card summary">
+          <CardHead title="Application summary" subtitle="Details of submitted profile" />
+          <SummaryRow label="Reference ID" value={app.id} />
+          <SummaryRow label="Loan amount" value={formatINR(app.amount * 100000)} />
+          <SummaryRow label="Household income" value={`${formatINR(app.income)} / mo`} />
+          <SummaryRow label="Term" value={`${app.term / 12} years (${app.term} months)`} />
+          <SummaryRow label="Property zone" value={app.zone} />
+          <SummaryRow label="Education" value={app.education} />
+        </div>
+      </div>
+
+      <div className="result-actions">
+        <button className="secondary" onClick={() => go('dashboard')}>
+          Back to dashboard
+        </button>
+        <button className="primary" onClick={() => go('prediction')}>
+          <Plus size={17} />
+          Another prediction
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function Factor({ good, title, text }: { good: boolean; title: string; text: string }) {
+  return (
+    <div className="factor">
+      <div className={good ? 'good' : 'neutral'} aria-hidden="true">
+        {good ? <Check /> : <Clock3 />}
+      </div>
+      <div>
+        <strong>{title}</strong>
+        <span>{text}</span>
+      </div>
+    </div>
+  )
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="summary-row">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  )
+}
