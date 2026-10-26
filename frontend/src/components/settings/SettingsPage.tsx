@@ -1,9 +1,14 @@
-import { useState } from 'react'
-import { Check, Moon, Sun, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, Moon, RefreshCw, Sun, Trash2 } from 'lucide-react'
 import { CardHead } from '../common/CardHead'
 import { Modal } from '../common/Modal'
 import { PageIntro } from '../common/PageIntro'
 import { STORAGE_KEYS } from '../../utils/storage'
+import {
+  API_BASE_URL,
+  checkBackendHealth,
+  type BackendHealthResponse,
+} from '../../services/predictionService'
 
 type SettingsPageProps = {
   dark: boolean
@@ -17,6 +22,32 @@ export function SettingsPage({ dark, setDark, userName, setUserName, clear }: Se
   const [confirm, setConfirm] = useState(false)
   const [localName, setLocalName] = useState(userName)
   const [saved, setSaved] = useState(false)
+  const [diagLoading, setDiagLoading] = useState(false)
+  const [diagHealth, setDiagHealth] = useState<BackendHealthResponse | null>(null)
+  const [diagLatency, setDiagLatency] = useState<number | null>(null)
+  const [diagError, setDiagError] = useState<string | null>(null)
+
+  const runDiagnostics = async () => {
+    setDiagLoading(true)
+    setDiagError(null)
+    const start = performance.now()
+    try {
+      const res = await checkBackendHealth()
+      const latency = Math.round(performance.now() - start)
+      setDiagHealth(res)
+      setDiagLatency(latency)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Backend unreachable'
+      setDiagError(msg)
+      setDiagHealth(null)
+    } finally {
+      setDiagLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    runDiagnostics()
+  }, [])
 
   const handleSaveProfile = () => {
     const trimmed = localName.trim() || 'Guest Applicant'
@@ -107,6 +138,61 @@ export function SettingsPage({ dark, setDark, userName, setUserName, clear }: Se
               'Save preferences'
             )}
           </button>
+        </div>
+
+        <div className="card setting-card">
+          <CardHead
+            title="API & model diagnostics"
+            subtitle="Verified status of connected inference backend"
+            action={
+              <button
+                type="button"
+                className="text-btn"
+                onClick={runDiagnostics}
+                disabled={diagLoading}
+                aria-label="Test API connection"
+              >
+                <RefreshCw size={13} style={{ marginRight: '4px' }} />
+                {diagLoading ? 'Checking…' : 'Test connection'}
+              </button>
+            }
+          />
+          <div className="summary" style={{ padding: '4px 0 8px' }}>
+            <div className="summary-row">
+              <span>Service endpoint</span>
+              <code style={{ fontSize: '11px' }}>{API_BASE_URL}</code>
+            </div>
+            <div className="summary-row">
+              <span>Health status</span>
+              <strong>
+                {diagLoading ? (
+                  'Testing…'
+                ) : diagHealth?.status === 'ok' ? (
+                  <span style={{ color: 'var(--approved)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <i style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: 'currentColor' }} />
+                    Connected (HTTP 200)
+                  </span>
+                ) : (
+                  <span style={{ color: 'var(--declined)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <i style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: 'currentColor' }} />
+                    {diagError || 'Offline / Degraded'}
+                  </span>
+                )}
+              </strong>
+            </div>
+            <div className="summary-row">
+              <span>Model pipeline</span>
+              <strong>
+                {diagHealth?.model_loaded ? `Active (v${diagHealth.model_version})` : 'Not loaded'}
+              </strong>
+            </div>
+            {diagLatency !== null && (
+              <div className="summary-row">
+                <span>Round-trip latency</span>
+                <strong>{diagLatency} ms</strong>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="card setting-card danger-zone">

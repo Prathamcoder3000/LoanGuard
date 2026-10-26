@@ -14,8 +14,28 @@ import { Result } from './components/result/Result'
 import { HistoryPage } from './components/history/HistoryPage'
 import { Insights } from './components/insights/Insights'
 import { SettingsPage } from './components/settings/SettingsPage'
+import { LandingPage } from './components/landing/LandingPage'
+import { LoginPage } from './components/auth/LoginPage'
+import { RegisterPage } from './components/auth/RegisterPage'
+import { AuthProvider, useAuth } from './context/AuthContext'
 
-export default function App() {
+type RoutePath = 'landing' | 'login' | 'register' | 'app'
+
+function getInitialRoute(): RoutePath {
+  try {
+    const path = window.location.pathname.toLowerCase()
+    if (path === '/login') return 'login'
+    if (path === '/register') return 'register'
+    if (path === '/app' || path.startsWith('/app/')) return 'app'
+    return 'landing'
+  } catch {
+    return 'landing'
+  }
+}
+
+function AppInner() {
+  const { user, isAuthenticated, logout } = useAuth()
+  const [route, setRoute] = useState<RoutePath>(getInitialRoute)
   const [page, setPage] = useState<Page>('dashboard')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [dark, setDark] = useState<boolean>(() => {
@@ -25,15 +45,17 @@ export default function App() {
       return false
     }
   })
-  const [userName, setUserName] = useState<string>(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEYS.USER_NAME) || 'Arjun Sharma'
-    } catch {
-      return 'Arjun Sharma'
-    }
-  })
   const [apps, setApps] = useState<Application[]>(() => getStoredApplications())
   const [last, setLast] = useState<Application | null>(null)
+
+  // Listen to browser popstate (back/forward navigation)
+  useEffect(() => {
+    const handlePopState = () => {
+      setRoute(getInitialRoute())
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
 
   // Sync theme with DOM and localStorage
   useEffect(() => {
@@ -49,6 +71,25 @@ export default function App() {
   useEffect(() => {
     setStoredApplications(apps)
   }, [apps])
+
+  const navigateRoute = (nextRoute: RoutePath) => {
+    setRoute(nextRoute)
+    setMobileOpen(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+
+    try {
+      let targetPath = '/'
+      if (nextRoute === 'login') targetPath = '/login'
+      else if (nextRoute === 'register') targetPath = '/register'
+      else if (nextRoute === 'app') targetPath = '/app'
+
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath)
+      }
+    } catch {
+      // History API fallback
+    }
+  }
 
   const go = (next: Page) => {
     setPage(next)
@@ -68,14 +109,59 @@ export default function App() {
     setLast(null)
   }
 
+  const handleSignOut = async () => {
+    await logout()
+    navigateRoute('login')
+  }
+
+  const effectiveUserName = user?.full_name || 'Arjun Sharma'
+  const effectiveUserRole = user?.role ? `${user.role.charAt(0).toUpperCase() + user.role.slice(1)}` : 'Underwriter'
+
+  // Render Public / Auth pages if not on '/app'
+  if (route === 'landing') {
+    return (
+      <LandingPage
+        go={go}
+        onNavigateRoute={navigateRoute}
+        dark={dark}
+        setDark={setDark}
+        isAuthenticated={isAuthenticated}
+        userName={effectiveUserName}
+      />
+    )
+  }
+
+  if (route === 'login') {
+    return (
+      <LoginPage
+        onNavigateRoute={navigateRoute}
+        go={go}
+        dark={dark}
+        setDark={setDark}
+      />
+    )
+  }
+
+  if (route === 'register') {
+    return (
+      <RegisterPage
+        onNavigateRoute={navigateRoute}
+        go={go}
+        dark={dark}
+        setDark={setDark}
+      />
+    )
+  }
+
+  // Dashboard content renderer
   const renderContent = () => {
     switch (page) {
       case 'dashboard':
-        return <Dashboard apps={apps} go={go} userName={userName} />
+        return <Dashboard apps={apps} go={go} userName={effectiveUserName} />
       case 'prediction':
         return <Prediction onResult={handleNewPrediction} />
       case 'result':
-        return last ? <Result app={last} go={go} /> : <Dashboard apps={apps} go={go} userName={userName} />
+        return last ? <Result app={last} go={go} /> : <Dashboard apps={apps} go={go} userName={effectiveUserName} />
       case 'history':
         return <HistoryPage apps={apps} />
       case 'insights':
@@ -85,36 +171,59 @@ export default function App() {
           <SettingsPage
             dark={dark}
             setDark={setDark}
-            userName={userName}
-            setUserName={setUserName}
+            userName={effectiveUserName}
+            setUserName={() => {}}
             clear={handleClearHistory}
           />
         )
       default:
-        return <Dashboard apps={apps} go={go} userName={userName} />
+        return <Dashboard apps={apps} go={go} userName={effectiveUserName} />
     }
   }
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <Sidebar
         page={page}
         go={go}
         mobileOpen={mobileOpen}
         setMobileOpen={setMobileOpen}
-        userName={userName}
+        userName={effectiveUserName}
+        userRole={effectiveUserRole}
+        isAuthenticated={isAuthenticated}
+        onSignOut={handleSignOut}
+        onGoLanding={() => navigateRoute('landing')}
       />
 
-      <main>
+      <main id="main-content">
         <Topbar
           page={page}
           dark={dark}
           setDark={setDark}
+          mobileOpen={mobileOpen}
           setMobileOpen={setMobileOpen}
-          userName={userName}
+          userName={effectiveUserName}
+          userRole={effectiveUserRole}
+          isAuthenticated={isAuthenticated}
+          onSignOut={handleSignOut}
+          onGoLanding={() => navigateRoute('landing')}
         />
         <div className="content">{renderContent()}</div>
+        <footer className="py-6 px-8 border-t border-[var(--line)] text-center text-xs text-[var(--muted)]">
+          © 2026 LoanGuard | Developed by Prathamesh Shelar, Swarangi Savekar &amp; Ketaki Patil | Academic Machine Learning Project
+        </footer>
       </main>
     </div>
+  )
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppInner />
+    </AuthProvider>
   )
 }

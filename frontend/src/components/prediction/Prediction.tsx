@@ -140,6 +140,12 @@ export function Prediction({ onResult }: PredictionProps) {
     const validationErrors = validateForm()
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
+      setTimeout(() => {
+        const firstErrorEl = document.querySelector('.has-error input, .has-error select, .has-error button')
+        if (firstErrorEl instanceof HTMLElement) {
+          firstErrorEl.focus()
+        }
+      }, 50)
       return
     }
 
@@ -180,6 +186,15 @@ export function Prediction({ onResult }: PredictionProps) {
 
       <form onSubmit={submit} className="form-layout" noValidate>
         <div className="form-main">
+          {Object.keys(errors).length > 0 && (
+            <div className="validation-banner" role="alert">
+              <AlertCircle size={18} />
+              <span>
+                Please review the highlighted required fields before generating prediction.
+              </span>
+            </div>
+          )}
+
           <FormSection
             icon={<UserRound />}
             title="Applicant profile"
@@ -267,9 +282,17 @@ export function Prediction({ onResult }: PredictionProps) {
             />
 
             <div className="estimate">
-              <span>Combined Household Income: <strong>{formatINR(householdIncome)} / mo</strong></span>
-              <span>Estimated monthly principal: <strong>{form.amount ? formatINR(estimatedEMI) : '—'}</strong></span>
-              <small>Principal-only approximation; excludes interest, taxes, and loan processing fees.</small>
+              <div className="estimate-item">
+                <span className="estimate-label">Combined Household Income</span>
+                <strong className="estimate-value">{formatINR(householdIncome)} / mo</strong>
+              </div>
+              <div className="estimate-item">
+                <span className="estimate-label">Estimated Monthly Principal</span>
+                <strong className="estimate-value">{form.amount ? formatINR(estimatedEMI) : '—'}</strong>
+              </div>
+              <small className="estimate-note">
+                Principal-only approximation based on {form.term || '360'} months tenure; excludes interest, taxes, and bank processing fees.
+              </small>
             </div>
           </FormSection>
 

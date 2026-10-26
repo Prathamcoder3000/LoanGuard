@@ -43,6 +43,24 @@ export type BackendHealthResponse = {
   timestamp: string
 }
 
+export type BackendModelInfoResponse = {
+  model_name: string
+  model_version: string
+  framework: string
+  target_column: string
+  feature_columns: string[]
+  target_mapping: Record<string, number>
+  selected_hyperparameters: Record<string, unknown>
+  test_metrics_summary: {
+    test_accuracy: number
+    test_balanced_accuracy: number
+    test_roc_auc: number
+    macro_f1: number
+    evaluation_sample_size: number
+  }
+  model_ready: boolean
+}
+
 /**
  * Formats user-submitted form data into the exact schema expected by the FastAPI backend.
  */
@@ -79,6 +97,37 @@ export async function checkBackendHealth(): Promise<BackendHealthResponse> {
 
   if (!response.ok) {
     throw new Error(`Backend healthcheck returned status ${response.status}`)
+  }
+
+  return response.json()
+}
+
+/**
+ * Fetches verified model architecture and offline evaluation metrics from the FastAPI backend.
+ */
+export async function fetchModelInfo(): Promise<BackendModelInfoResponse> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}/model-info`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    })
+  } catch (netErr: unknown) {
+    const errorMsg = netErr instanceof Error ? netErr.message : 'Network connection failed'
+    throw new Error(`Cannot connect to LoanGuard Backend API at ${API_BASE_URL}. (${errorMsg})`)
+  }
+
+  if (!response.ok) {
+    let detail = `Failed to fetch model info (Status ${response.status})`
+    try {
+      const errJson = await response.json()
+      if (errJson.detail) {
+        detail = typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail)
+      }
+    } catch {
+      // fallback to status code message
+    }
+    throw new Error(detail)
   }
 
   return response.json()

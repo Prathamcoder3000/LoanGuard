@@ -1,5 +1,5 @@
 import type { Application, Page } from '../../types'
-import { Check, Clock3, Plus, X } from 'lucide-react'
+import { Check, Clock3, History, Plus, X } from 'lucide-react'
 import { Badge } from '../common/Badge'
 import { CardHead } from '../common/CardHead'
 import { formatINR } from '../../utils/finance'
@@ -28,18 +28,30 @@ export function Result({ app, go }: ResultProps) {
               ? 'The applicant satisfies machine learning underwriting criteria.'
               : 'The applicant does not satisfy current underwriting threshold.')}
         </p>
-        <div className="score-line">
+        <div
+          className="score-line"
+          role="progressbar"
+          aria-valuenow={app.score}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`Underwriting approval score: ${app.score} out of 100`}
+        >
           <span style={{ width: `${app.score}%` }} />
         </div>
         <div className="score-meta">
-          <strong>Approval confidence: {app.score}/100</strong>
+          <strong>Underwriting score: {app.score}/100</strong>
+          {app.approvalProbability !== undefined && (
+            <span style={{ fontSize: '12px', color: 'var(--muted)', fontWeight: 600 }}>
+              ML Probability: {(app.approvalProbability * 100).toFixed(1)}%
+            </span>
+          )}
           <Badge
             text={
               app.risk === 'Low'
-                ? 'Favorable approval indicators'
+                ? 'Favorable indicators'
                 : app.risk === 'High'
-                ? 'Unfavorable approval indicators'
-                : 'Moderate approval indicators'
+                ? 'Unfavorable indicators'
+                : 'Moderate indicators'
             }
             tone={app.risk === 'Low' ? 'green' : app.risk === 'High' ? 'red' : 'amber'}
           />
@@ -49,8 +61,8 @@ export function Result({ app, go }: ResultProps) {
       <div className="result-grid">
         <div className="card">
           <CardHead
-            title="What influenced this result"
-            subtitle={app.modelVersion ? "Applicant profile factors evaluated by ML pipeline" : "Applicant profile factors"}
+            title="Key profile indicators"
+            subtitle="Submitted financial and credit context (full 11-feature ML schema detailed in Model Insights)"
           />
           <div className="factors">
             <Factor
@@ -94,6 +106,10 @@ export function Result({ app, go }: ResultProps) {
       </div>
 
       <div className="result-actions">
+        <button className="secondary" onClick={() => go('history')}>
+          <History size={16} />
+          View in history
+        </button>
         <button className="secondary" onClick={() => go('dashboard')}>
           Back to dashboard
         </button>

@@ -57,6 +57,10 @@ export function Dashboard({ apps, go, userName = 'Arjun' }: DashboardProps) {
         <div className="stat-card rate-card">
           <div
             className="ring"
+            role="progressbar"
+            aria-valuenow={rate}
+            aria-valuemin={0}
+            aria-valuemax={100}
             style={{ '--rate': `${rate * 3.6}deg` } as CSSProperties}
             aria-label={`Approval rate: ${rate}%`}
           >
@@ -72,8 +76,8 @@ export function Dashboard({ apps, go, userName = 'Arjun' }: DashboardProps) {
       <section className="grid-main">
         <div className="card recent">
           <CardHead
-            title="Recent applications"
-            subtitle="Your latest demo predictions"
+            title="Recent evaluations"
+            subtitle="Latest underwriting decisions recorded in this session"
             action={
               apps.length ? (
                 <button className="text-btn" onClick={() => go('history')}>
@@ -84,6 +88,12 @@ export function Dashboard({ apps, go, userName = 'Arjun' }: DashboardProps) {
           />
           {apps.length ? (
             <div className="recent-list">
+              <div className="recent-list-header" aria-hidden="true">
+                <span>Application</span>
+                <span>Date & Area</span>
+                <span>Requested Loan</span>
+                <span>Decision</span>
+              </div>
               {apps.slice(0, 5).map((a) => (
                 <div className="recent-row" key={a.id}>
                   <div className="file-icon">
@@ -124,7 +134,7 @@ export function Dashboard({ apps, go, userName = 'Arjun' }: DashboardProps) {
           <div className="steps">
             <Step n="01" title="Enter applicant details" text="Profile, income, and requested loan" />
             <Step n="02" title="Review credit context" text="Credit history and property zone" />
-            <Step n="03" title="Get demo assessment" text="Transparent, deterministic result" />
+            <Step n="03" title="Run ML assessment" text="Underwriting prediction via ML pipeline" />
           </div>
           <button className="primary wide" onClick={() => go('prediction')}>
             Start assessment <ChevronRight size={17} />

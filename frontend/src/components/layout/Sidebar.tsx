@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { Page } from '../../types'
 import {
   BarChart3,
@@ -8,6 +9,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react'
+import { checkBackendHealth } from '../../services/predictionService'
 
 export const NAV_ITEMS = [
   { id: 'dashboard' as const, label: 'Dashboard', icon: LayoutDashboard },
@@ -23,9 +25,46 @@ type SidebarProps = {
   mobileOpen: boolean
   setMobileOpen: (open: boolean) => void
   userName?: string
+  userRole?: string
+  isAuthenticated?: boolean
+  onSignOut?: () => void
+  onGoLanding?: () => void
 }
 
-export function Sidebar({ page, go, mobileOpen, setMobileOpen, userName = 'Arjun Sharma' }: SidebarProps) {
+export function Sidebar({
+  page,
+  go,
+  mobileOpen,
+  setMobileOpen,
+  userName = 'Arjun Sharma',
+  userRole = 'Underwriter',
+  isAuthenticated = false,
+  onSignOut,
+  onGoLanding,
+}: SidebarProps) {
+  const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'offline'>('checking')
+  const [modelVersion, setModelVersion] = useState<string | null>(null)
+
+  useEffect(() => {
+    let mounted = true
+    checkBackendHealth()
+      .then((res) => {
+        if (!mounted) return
+        if (res.status === 'ok' && res.model_loaded) {
+          setBackendStatus('connected')
+          setModelVersion(res.model_version || '1.0.0')
+        } else {
+          setBackendStatus('offline')
+        }
+      })
+      .catch(() => {
+        if (mounted) setBackendStatus('offline')
+      })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
   const initials = userName
     .split(' ')
     .map((n) => n[0])
@@ -35,7 +74,7 @@ export function Sidebar({ page, go, mobileOpen, setMobileOpen, userName = 'Arjun
 
   return (
     <>
-      <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}>
+      <aside id="app-sidebar" className={`sidebar ${mobileOpen ? 'open' : ''}`}>
         <div className="brand">
           <div className="brand-mark">
             <ShieldCheck size={22} />
@@ -70,18 +109,62 @@ export function Sidebar({ page, go, mobileOpen, setMobileOpen, userName = 'Arjun
         <div className="demo-note">
           <ShieldCheck size={19} />
           <div>
-            <strong>Demo mode</strong>
-            <span>Local prediction service</span>
+            <strong>{backendStatus === 'connected' ? `ML Engine v${modelVersion}` : 'ML Service'}</strong>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+              <i
+                style={{
+                  width: '6px',
+                  height: '6px',
+                  borderRadius: '50%',
+                  backgroundColor:
+                    backendStatus === 'connected'
+                      ? '#10b981'
+                      : backendStatus === 'checking'
+                      ? '#f59e0b'
+                      : '#ef4444',
+                  display: 'inline-block',
+                }}
+              />
+              {backendStatus === 'connected'
+                ? 'Backend connected'
+                : backendStatus === 'checking'
+                ? 'Connecting…'
+                : 'Offline session'}
+            </span>
           </div>
         </div>
 
         <div className="sidebar-user">
           <div className="avatar">{initials}</div>
-          <div>
-            <strong>{userName}</strong>
-            <span>Guest session</span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {userName}
+            </strong>
+            <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
+              {isAuthenticated ? `${userRole} • Active` : 'Guest session'}
+            </span>
           </div>
         </div>
+        {onGoLanding && (
+          <div style={{ padding: '0 16px 16px 16px' }}>
+            <button
+              onClick={onGoLanding}
+              style={{
+                width: '100%',
+                padding: '6px 10px',
+                fontSize: '11px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--line)',
+                background: 'transparent',
+                color: 'var(--muted)',
+                cursor: 'pointer',
+                textAlign: 'center',
+              }}
+            >
+              ← Back to Public Site
+            </button>
+          </div>
+        )}
       </aside>
 
       {mobileOpen && (

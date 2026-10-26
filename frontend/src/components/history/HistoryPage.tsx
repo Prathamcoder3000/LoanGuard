@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Application } from '../../types'
-import { ChevronRight, Search } from 'lucide-react'
+import { ChevronRight, Search, X } from 'lucide-react'
 import { Badge } from '../common/Badge'
 import { Empty } from '../common/Empty'
 import { Modal } from '../common/Modal'
@@ -25,10 +25,10 @@ export function HistoryPage({ apps }: HistoryPageProps) {
         const q = query.trim().toLowerCase()
         const matchesQuery =
           !q ||
-          a.id.toLowerCase().includes(q) ||
-          a.zone.toLowerCase().includes(q) ||
-          a.education.toLowerCase().includes(q) ||
-          a.risk.toLowerCase().includes(q)
+          (Boolean(a.id) && a.id.toLowerCase().includes(q)) ||
+          (Boolean(a.zone) && a.zone.toLowerCase().includes(q)) ||
+          (Boolean(a.education) && a.education.toLowerCase().includes(q)) ||
+          (Boolean(a.risk) && a.risk.toLowerCase().includes(q))
         return matchesOutcome && matchesQuery
       })
       .sort((a, b) => {
@@ -47,7 +47,7 @@ export function HistoryPage({ apps }: HistoryPageProps) {
       <PageIntro
         eyebrow="APPLICATION RECORDS"
         title="Prediction history"
-        text="Review, filter, and inspect past demo evaluations stored on this browser session."
+        text="Review, filter, and inspect past loan evaluations stored on this browser session."
       />
 
       <div className="card table-card">
@@ -58,8 +58,18 @@ export function HistoryPage({ apps }: HistoryPageProps) {
               aria-label="Search applications by reference ID or zone"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search reference, zone, or risk tier…"
+              placeholder="Search reference, zone, or approval profile…"
             />
+            {query && (
+              <button
+                type="button"
+                className="icon small-clear"
+                onClick={() => setQuery('')}
+                aria-label="Clear search query"
+              >
+                <X size={14} />
+              </button>
+            )}
           </div>
 
           <select
@@ -93,7 +103,7 @@ export function HistoryPage({ apps }: HistoryPageProps) {
                     <th>Date</th>
                     <th>Loan Amount</th>
                     <th>Property Zone</th>
-                    <th>Risk Profile</th>
+                    <th>Approval Profile</th>
                     <th>Prediction</th>
                     <th><span className="sr-only">Actions</span></th>
                   </tr>
@@ -106,8 +116,12 @@ export function HistoryPage({ apps }: HistoryPageProps) {
                       </td>
                       <td>{new Date(a.date).toLocaleDateString('en-IN')}</td>
                       <td>{formatINR(a.amount * 100000)}</td>
-                      <td>{a.zone}</td>
-                      <td>{a.risk}</td>
+                      <td>{a.zone || '—'}</td>
+                      <td>
+                        <span style={{ fontSize: '12px', fontWeight: 600 }}>
+                          {a.risk === 'Low' ? 'Favorable' : a.risk === 'High' ? 'Unfavorable' : a.risk === 'Moderate' ? 'Moderate' : 'Standard'}
+                        </span>
+                      </td>
                       <td>
                         <Badge outcome={a.outcome} />
                       </td>
@@ -148,19 +162,46 @@ export function HistoryPage({ apps }: HistoryPageProps) {
       {selected && (
         <Modal title="Application details" close={() => setSelected(null)}>
           <div className="summary">
+            <div className="summary-group-title">Application Profile</div>
             <SummaryItem label="Reference ID" value={selected.id} />
             <SummaryItem
               label="Evaluation Timestamp"
               value={new Date(selected.date).toLocaleString('en-IN')}
             />
+            <SummaryItem label="Property Area" value={selected.zone} />
+            <SummaryItem label="Education" value={selected.education} />
+            <SummaryItem label="Credit History" value={selected.credit} />
+
+            <div className="summary-group-title">Financial Parameters</div>
             <SummaryItem label="Requested Loan Amount" value={formatINR(selected.amount * 100000)} />
             <SummaryItem label="Household Monthly Income" value={`${formatINR(selected.income)} / mo`} />
             <SummaryItem label="Tenure" value={`${selected.term / 12} years (${selected.term} months)`} />
-            <SummaryItem label="Credit History" value={selected.credit} />
-            <SummaryItem label="Property Area" value={selected.zone} />
-            <SummaryItem label="Education" value={selected.education} />
-            <SummaryItem label="Assessed Score" value={`${selected.score} / 100 (${selected.risk} Risk)`} />
+
+            <div className="summary-group-title">Machine Learning Evaluation</div>
+            <SummaryItem
+              label="Assessed Score"
+              value={`${selected.score} / 100 (${
+                selected.risk === 'Low'
+                  ? 'Favorable indicators'
+                  : selected.risk === 'High'
+                  ? 'Unfavorable indicators'
+                  : 'Moderate indicators'
+              })`}
+            />
             <SummaryItem label="Outcome" value={selected.outcome} />
+            {selected.approvalProbability !== undefined && (
+              <SummaryItem
+                label="Approval Probability"
+                value={`${(selected.approvalProbability * 100).toFixed(1)}%`}
+              />
+            )}
+            <SummaryItem
+              label="Model Version"
+              value={selected.modelVersion ? `v${selected.modelVersion} (ML Pipeline)` : 'Legacy / Rule-based evaluation'}
+            />
+            {selected.message && (
+              <SummaryItem label="Decision Note" value={selected.message} />
+            )}
           </div>
         </Modal>
       )}

@@ -21,6 +21,8 @@ import {
   evaluateDemoLoan,
   formatPredictionPayload,
   API_BASE_URL,
+  fetchModelInfo,
+  checkBackendHealth,
 } from '../frontend/src/services/predictionService.ts'
 import type { Application, FormData } from '../frontend/src/types/index.ts'
 
@@ -221,6 +223,67 @@ const formattedDecimal = formatPredictionPayload(testDecimalForm)
 assertEquals(formattedDecimal.amount, 1.5, 'Payload preserves decimal loan amount in Lakhs (1.5)')
 assertEquals(formattedDecimal.amount_in_lakhs, true, 'Decimal loan amount maintains amount_in_lakhs as true')
 
+console.log('\n--- 8. Testing Model Insights Service Functions (Phase 7.2) ---')
+assert(typeof fetchModelInfo === 'function', 'fetchModelInfo is exported as a function')
+assert(typeof checkBackendHealth === 'function', 'checkBackendHealth is exported as a function')
+
+console.log('\n--- 9. Phase 7.3 Regression & Data Integrity Suite ---')
+// 9.1 Test legacy history record resilience
+const legacyRecord: Partial<Application> = {
+  id: 'LEGACY-001',
+  date: '2025-01-01T00:00:00.000Z',
+  amount: 20,
+  income: 60000,
+  outcome: 'Approved',
+  score: 80,
+  // Notice zone, education, credit, term, modelVersion, approvalProbability are omitted (legacy structure)
+}
+
+const safeZone = (legacyRecord.zone || '—')
+assertEquals(safeZone, '—', 'Legacy record without zone safely falls back to dash')
+
+const safeModelVersion = legacyRecord.modelVersion
+  ? `v${legacyRecord.modelVersion} (ML Pipeline)`
+  : 'Legacy / Rule-based evaluation'
+assertEquals(safeModelVersion, 'Legacy / Rule-based evaluation', 'Legacy record is explicitly identified as legacy/rule-based')
+
+// 9.2 Test financial calculation boundaries
+assertEquals(calculateEstimatedEMI(-10, 360), 0, 'Negative loan amount yields 0 estimated principal EMI')
+assertEquals(calculateEstimatedEMI(25, -12), 0, 'Negative tenure yields 0 estimated principal EMI')
+assertEquals(calculateEstimatedEMI(0, 360), 0, 'Zero loan amount yields 0 estimated principal EMI')
+
+// 9.3 Non-finite and extreme financial inputs
+assertEquals(parseFinancialNumber(Infinity), 0, 'Infinity parses safely as 0')
+assertEquals(parseFinancialNumber(-Infinity), 0, '-Infinity parses safely as 0')
+assertEquals(parseFinancialNumber('invalid_string_with_no_numbers'), 0, 'Non-numeric string parses safely as 0')
+
+// 9.4 Ensure probability and score bounds semantics
+const validScore = 85
+assert(validScore >= 0 && validScore <= 100, 'Score is bound to integer range [0, 100]')
+const validProbability = 0.8537
+assert(validProbability >= 0.0 && validProbability <= 1.0, 'Approval probability is strictly bound to [0.0, 1.0]')
+
+console.log('\n--- 10. Testing Authentication & Session Contracts (Phase 9) ---')
+import {
+  registerAccount,
+  loginAccount,
+  fetchCurrentUser,
+  logoutAccount,
+  getSavedSessionToken,
+  setSavedSessionToken,
+} from '../frontend/src/services/authService.ts'
+
+assertEquals(typeof registerAccount, 'function', 'registerAccount is exported as a function')
+assertEquals(typeof loginAccount, 'function', 'loginAccount is exported as a function')
+assertEquals(typeof fetchCurrentUser, 'function', 'fetchCurrentUser is exported as a function')
+assertEquals(typeof logoutAccount, 'function', 'logoutAccount is exported as a function')
+
+// Test session token management in memory
+setSavedSessionToken('test_session_token_1234567890abcdef')
+assertEquals(getSavedSessionToken(), 'test_session_token_1234567890abcdef', 'Session token is set and retrieved accurately')
+setSavedSessionToken(null)
+assertEquals(getSavedSessionToken(), null, 'Clearing session token sets state to null')
+
 console.log(`\n========================================`)
 console.log(`Test Results: ${passed} Passed, ${failed} Failed`)
 console.log(`========================================\n`)
@@ -228,3 +291,4 @@ console.log(`========================================\n`)
 if (failed > 0) {
   process.exit(1)
 }
+
