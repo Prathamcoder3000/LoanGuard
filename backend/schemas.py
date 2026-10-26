@@ -145,3 +145,34 @@ class ModelInfoResponse(BaseModel):
     selected_hyperparameters: Dict[str, Any]
     test_metrics_summary: Dict[str, Any]
     model_ready: bool
+
+
+class RegisterRequest(BaseModel):
+    """Account registration payload."""
+    email: str = Field(..., description="User email address")
+    full_name: str = Field(..., min_length=2, max_length=100, description="Full name of underwriter")
+    password: str = Field(..., min_length=8, max_length=128, description="Account password (min 8 characters)")
+
+
+class LoginRequest(BaseModel):
+    """Account sign-in payload."""
+    email: str = Field(..., description="User email address")
+    password: str = Field(..., description="Account password")
+
+
+class UserProfileResponse(BaseModel):
+    """Sanitized public profile of an authenticated user."""
+    id: int
+    email: str
+    full_name: str
+    role: str = "underwriter"
+    created_at: Optional[str] = None
+
+
+class AuthResponse(BaseModel):
+    """Authentication outcome response."""
+    success: bool
+    user: Optional[UserProfileResponse] = None
+    message: str
+    session_token: Optional[str] = None
+

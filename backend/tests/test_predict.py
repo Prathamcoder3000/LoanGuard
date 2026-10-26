@@ -203,6 +203,40 @@ class TestPredictEndpoint(unittest.TestCase):
             self.assertIn("Unfavorable approval indicators", resp_sub.json()["message"])
             self.assertNotIn("risk tier", resp_sub.json()["message"])
 
+    def test_extra_fields_ignored_safely(self):
+        """Verify unexpected/extra request fields are safely ignored without error."""
+        with TestClient(app) as client:
+            extra_payload = self.prime_applicant.copy()
+            extra_payload["unauthorized_field"] = "malicious_attempt"
+            extra_payload["nested_extra"] = {"a": 1}
+            resp = client.post("/predict", json=extra_payload)
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.json()["outcome"], "Approved")
+
+    def test_extreme_valid_financial_boundaries(self):
+        """Verify boundary inputs (high income, long tenure) execute safely."""
+        with TestClient(app) as client:
+            extreme_payload = self.prime_applicant.copy()
+            extreme_payload["income"] = 10_000_000.0  # ₹1 Crore monthly income
+            extreme_payload["coIncome"] = 5_000_000.0
+            extreme_payload["amount"] = 500.0         # ₹5 Crore loan
+            extreme_payload["term"] = 480.0           # 40-year term
+            resp = client.post("/predict", json=extreme_payload)
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn(resp.json()["outcome"], ["Approved", "Not approved"])
+            self.assertTrue(0.0 <= resp.json()["approval_probability"] <= 1.0)
+
+    def test_malformed_json_payload(self):
+        """Verify raw malformed JSON body triggers clean 422 error without stack trace."""
+        with TestClient(app) as client:
+            resp = client.post(
+                "/predict",
+                content="{broken: json",
+                headers={"Content-Type": "application/json"},
+            )
+            self.assertEqual(resp.status_code, 422)
+            self.assertIn("Validation Error", resp.json()["error"])
+
 
 if __name__ == "__main__":
     unittest.main()

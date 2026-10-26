@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional
 import joblib
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -31,11 +31,25 @@ if str(PROJECT_ROOT) not in sys.path:
 if str(PROJECT_ROOT / "backend") not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 
+from backend.auth import (
+    COOKIE_NAME,
+    SESSION_LIFETIME_DAYS,
+    authenticate_user,
+    issue_session,
+    register_user,
+    terminate_session,
+    validate_session,
+)
+from backend.database import init_db
 from backend.schemas import (
+    AuthResponse,
     HealthResponse,
     LoanPredictionRequest,
     LoanPredictionResponse,
+    LoginRequest,
     ModelInfoResponse,
+    RegisterRequest,
+    UserProfileResponse,
 )
 from ml.preprocessing import (
     ALL_FEATURE_COLUMNS,
@@ -73,6 +87,13 @@ async def lifespan(app: FastAPI):
             print(f"[LoanGuard API] Loaded metadata: version {app.state.metadata.get('model_version', '1.0.0')}")
         except Exception as e:
             print(f"[LoanGuard API WARNING] Failed to parse metadata file: {e}")
+
+    # 3. Initialize authentication database
+    try:
+        init_db()
+        print("[LoanGuard API] Authentication database initialized successfully.")
+    except Exception as e:
+        print(f"[LoanGuard API ERROR] Failed to initialize authentication database: {e}")
 
     yield
 
@@ -138,7 +159,175 @@ async def generic_exception_handler(request: Request, exc: Exception):
     )
 
 
-# --- API Routes ---
+# --- Authentication Helpers & Security ---
+
+def get_session_token_from_request(request: Request) -> Optional[str]:
+    """Extracts session token from HttpOnly cookie or Authorization Bearer header."""
+    cookie_token = request.cookies.get(COOKIE_NAME)
+    if cookie_token:
+        return cookie_token
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        return auth_header[7:].strip()
+    return None
+
+
+def get_current_user_from_request(request: Request) -> Optional[Dict[str, Any]]:
+    """Returns validated user profile if request has a valid active session."""
+    token = get_session_token_from_request(request)
+    if not token:
+        return None
+    return validate_session(token)
+
+
+# --- Authentication Routes ---
+
+@app.post("/api/auth/register", response_model=AuthResponse, tags=["Authentication"])
+def register_account(request: Request, response: Response, payload: RegisterRequest) -> AuthResponse:
+    """
+    Registers a new underwriter account and issues an authenticated session.
+    Sets secure HttpOnly session cookie and returns sanitized user profile.
+    """
+    user, err = register_user(
+        email=payload.email,
+        full_name=payload.full_name,
+        password=payload.password,
+    )
+    if err or user is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=err or "Registration failed. Please check your details.",
+        )
+
+    # Issue session
+    client_ip = request.client.host if request.client else "127.0.0.1"
+    user_agent = request.headers.get("User-Agent")
+    session_id, expires_at = issue_session(
+        user_id=user["id"],
+        ip_address=client_ip,
+        user_agent=user_agent,
+    )
+
+    # Set secure HttpOnly cookie
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=session_id,
+        max_age=SESSION_LIFETIME_DAYS * 86400,
+        httponly=True,
+        samesite="lax",
+        secure=False,  # Set False for local dev HTTP, True in production HTTPS
+        path="/",
+    )
+
+    return AuthResponse(
+        success=True,
+        user=UserProfileResponse(
+            id=user["id"],
+            email=user["email"],
+            full_name=user["full_name"],
+            role=user["role"],
+            created_at=user.get("created_at"),
+        ),
+        message="Account registered successfully.",
+        session_token=session_id,
+    )
+
+
+@app.post("/api/auth/login", response_model=AuthResponse, tags=["Authentication"])
+def login_account(request: Request, response: Response, payload: LoginRequest) -> AuthResponse:
+    """
+    Verifies user credentials, handles rate limiting, and establishes an authenticated session.
+    Sets secure HttpOnly session cookie.
+    """
+    client_ip = request.client.host if request.client else "127.0.0.1"
+    user, err = authenticate_user(
+        email=payload.email,
+        password=payload.password,
+        ip_address=client_ip,
+    )
+
+    if err or user is None:
+        if err and "Too many failed attempts" in err:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=err,
+            )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+
+    user_agent = request.headers.get("User-Agent")
+    session_id, expires_at = issue_session(
+        user_id=user["id"],
+        ip_address=client_ip,
+        user_agent=user_agent,
+    )
+
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=session_id,
+        max_age=SESSION_LIFETIME_DAYS * 86400,
+        httponly=True,
+        samesite="lax",
+        secure=False,
+        path="/",
+    )
+
+    return AuthResponse(
+        success=True,
+        user=UserProfileResponse(
+            id=user["id"],
+            email=user["email"],
+            full_name=user["full_name"],
+            role=user["role"],
+            created_at=user.get("created_at"),
+        ),
+        message="Signed in successfully.",
+        session_token=session_id,
+    )
+
+
+@app.post("/api/auth/logout", tags=["Authentication"])
+def logout_account(request: Request, response: Response) -> Dict[str, Any]:
+    """
+    Revokes the current session server-side and clears the HttpOnly cookie.
+    """
+    token = get_session_token_from_request(request)
+    if token:
+        terminate_session(token)
+
+    response.delete_cookie(
+        key=COOKIE_NAME,
+        httponly=True,
+        samesite="lax",
+        path="/",
+    )
+    return {"success": True, "message": "Signed out successfully."}
+
+
+@app.get("/api/auth/me", response_model=UserProfileResponse, tags=["Authentication"])
+def get_current_user(request: Request) -> UserProfileResponse:
+    """
+    Returns the authenticated user's profile for session validation.
+    Returns HTTP 401 if not authenticated or session expired.
+    """
+    user = get_current_user_from_request(request)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+        )
+    return UserProfileResponse(
+        id=user["id"],
+        email=user["email"],
+        full_name=user["full_name"],
+        role=user["role"],
+        created_at=user.get("created_at"),
+    )
+
+
+# --- System & Model Routes ---
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
 @app.get("/api/health", response_model=HealthResponse, tags=["System"])

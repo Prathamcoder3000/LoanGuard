@@ -3,6 +3,7 @@ dist/
 build/
 .cache/
 .env*
+!.env.example
 .vite/
 vite.config.*.timestamp-*
 *.tsbuildinfo
@@ -32,6 +33,9 @@ __pycache__/
 *.joblib
 !models/loan_approval_model.joblib
 *.pkl
+*.db
+*.sqlite3
+
 
 # Local Secrets & IDE
 .DS_Store
