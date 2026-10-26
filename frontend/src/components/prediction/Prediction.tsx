@@ -1,6 +1,7 @@
 import { FormEvent, useMemo, useState } from 'react'
 import type { Application, FormData, FormErrors } from '../../types'
 import {
+  AlertCircle,
   CircleGauge,
   ChevronRight,
   RotateCcw,
@@ -21,7 +22,7 @@ import {
   formatINR,
   parseFinancialNumber,
 } from '../../utils/finance'
-import { evaluateDemoLoan } from '../../services/predictionService'
+import { predictLoan } from '../../services/predictionService'
 import { generateApplicationId } from '../../utils/storage'
 
 export const INITIAL_FORM_DATA: FormData = {
@@ -46,11 +47,15 @@ export function Prediction({ onResult }: PredictionProps) {
   const [form, setForm] = useState<FormData>(INITIAL_FORM_DATA)
   const [errors, setErrors] = useState<FormErrors>({})
   const [loading, setLoading] = useState(false)
+  const [apiError, setApiError] = useState<string | null>(null)
 
   const set = (key: keyof FormData, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }))
     if (errors[key]) {
       setErrors((prev) => ({ ...prev, [key]: '' }))
+    }
+    if (apiError) {
+      setApiError(null)
     }
   }
 
@@ -127,9 +132,10 @@ export function Prediction({ onResult }: PredictionProps) {
     return nextErrors
   }
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (loading) return
+    setApiError(null)
 
     const validationErrors = validateForm()
     if (Object.keys(validationErrors).length > 0) {
@@ -139,31 +145,35 @@ export function Prediction({ onResult }: PredictionProps) {
 
     setLoading(true)
 
-    // Simulate assessment processing with a brief delay (900ms)
-    setTimeout(() => {
-      try {
-        const evaluation = evaluateDemoLoan(form)
-        const newApplication: Application = {
-          ...evaluation,
-          id: generateApplicationId(),
-          date: new Date().toISOString(),
-        }
-        onResult(newApplication)
-      } finally {
-        setLoading(false)
+    try {
+      const evaluation = await predictLoan(form)
+      const newApplication: Application = {
+        ...evaluation,
+        id: generateApplicationId(),
+        date: new Date().toISOString(),
       }
-    }, 900)
+      onResult(newApplication)
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Failed to connect to backend prediction API'
+      setApiError(message)
+    } finally {
+      setLoading(false)
+    }
   }
 
   const clearForm = () => {
     setForm(INITIAL_FORM_DATA)
     setErrors({})
+    setApiError(null)
   }
 
   return (
     <>
       <PageIntro
-        eyebrow="DEMO ASSESSMENT"
+        eyebrow="MACHINE LEARNING ASSESSMENT"
         title="New loan prediction"
         text="Enter the applicant’s credentials. Required fields are marked with an asterisk."
       />
@@ -306,17 +316,44 @@ export function Prediction({ onResult }: PredictionProps) {
             <CircleGauge />
           </div>
           <h3>Ready to assess?</h3>
-          <p>This demo uses deterministic scoring rules—no external model or network request is made.</p>
+          <p>Real-time underwriting evaluation powered by the LoanGuard machine learning inference service.</p>
+
+          {apiError && (
+            <div
+              className="error-banner"
+              role="alert"
+              style={{
+                padding: '12px 14px',
+                backgroundColor: '#FEF2F2',
+                border: '1px solid #FCA5A5',
+                borderRadius: '8px',
+                color: '#991B1B',
+                fontSize: '0.875rem',
+                marginBottom: '16px',
+                display: 'flex',
+                gap: '8px',
+                alignItems: 'flex-start',
+                lineHeight: '1.4',
+              }}
+            >
+              <AlertCircle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <div>
+                <strong>Backend API Error</strong>
+                <p style={{ margin: '4px 0 0', fontSize: '0.8125rem' }}>{apiError}</p>
+              </div>
+            </div>
+          )}
+
           <div className="notice">
             <ShieldCheck />
-            <span>No data leaves your device. Applications are saved to your browser session.</span>
+            <span>Requests are evaluated by the trained ML pipeline on the local FastAPI service.</span>
           </div>
 
           <button type="submit" className="primary wide" disabled={loading}>
             {loading ? (
               <>
                 <span className="spinner" aria-hidden="true" />
-                Assessing…
+                Assessing with ML model…
               </>
             ) : (
               <>

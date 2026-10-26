@@ -20,6 +20,10 @@ export type Application = {
   education: string
   credit: string
   term: number
+  approvalProbability?: number
+  rejectionProbability?: number
+  modelVersion?: string
+  message?: string
 }
 
 export type FormData = {

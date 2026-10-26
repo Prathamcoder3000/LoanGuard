@@ -17,7 +17,11 @@ import {
   FINANCIAL_BOUNDS,
 } from '../frontend/src/utils/finance.ts'
 
-import { evaluateDemoLoan } from '../frontend/src/services/predictionService.ts'
+import {
+  evaluateDemoLoan,
+  formatPredictionPayload,
+  API_BASE_URL,
+} from '../frontend/src/services/predictionService.ts'
 import type { Application, FormData } from '../frontend/src/types/index.ts'
 
 let passed = 0
@@ -150,6 +154,72 @@ const mockApps: Application[] = [
 ]
 
 assertEquals(calculateApprovalRate(mockApps), 67, 'Calculates 2/3 as 67% approval rate')
+
+console.log('\n--- 7. Testing Backend API Integration Contracts (Phase 5) ---')
+// Test API URL resolution
+assert(
+  typeof API_BASE_URL === 'string' && API_BASE_URL.length > 0,
+  `API Base URL resolves to valid string (Resolved: "${API_BASE_URL}")`,
+)
+
+// Test payload formatting for prime applicant
+const testPrimeForm: FormData = {
+  gender: 'Female',
+  married: 'Married',
+  dependents: '2',
+  education: 'Graduate',
+  selfEmployed: 'No',
+  income: '75,000',
+  coIncome: '25,000',
+  amount: '30', // 30 Lakhs
+  term: '360',
+  credit: 'Good',
+  zone: 'Semi-Urban',
+}
+
+const formattedPayload = formatPredictionPayload(testPrimeForm)
+assertEquals(formattedPayload.gender, 'Female', 'Payload preserves gender')
+assertEquals(formattedPayload.married, 'Married', 'Payload preserves married status')
+assertEquals(formattedPayload.dependents, '2', 'Payload preserves dependents')
+assertEquals(formattedPayload.education, 'Graduate', 'Payload preserves education')
+assertEquals(formattedPayload.selfEmployed, 'No', 'Payload preserves selfEmployed')
+assertEquals(formattedPayload.income, 75000, 'Payload parses formatted income string (75,000 -> 75000)')
+assertEquals(formattedPayload.coIncome, 25000, 'Payload parses formatted coIncome string (25,000 -> 25000)')
+assertEquals(formattedPayload.amount, 30, 'Payload preserves loan amount in Lakhs (30)')
+assertEquals(formattedPayload.amount_in_lakhs, true, 'Payload explicitly flags amount_in_lakhs as true')
+assertEquals(formattedPayload.term, 360, 'Payload parses term (360)')
+assertEquals(formattedPayload.credit, 'Good', 'Payload preserves credit status')
+assertEquals(formattedPayload.zone, 'Semi-Urban', 'Payload preserves zone')
+
+// Test fallback defaults on empty/optional fields
+const testEmptyForm: FormData = {
+  gender: '',
+  married: 'Single',
+  dependents: '0',
+  education: 'Not graduate',
+  selfEmployed: '',
+  income: '30000',
+  coIncome: '',
+  amount: '15',
+  term: '',
+  credit: 'Poor',
+  zone: 'Rural',
+}
+
+const formattedEmpty = formatPredictionPayload(testEmptyForm)
+assertEquals(formattedEmpty.gender, 'Male', 'Empty gender defaults to Male')
+assertEquals(formattedEmpty.selfEmployed, 'No', 'Empty selfEmployed defaults to No')
+assertEquals(formattedEmpty.coIncome, 0, 'Empty coIncome defaults to 0')
+assertEquals(formattedEmpty.term, 360, 'Empty term defaults to 360 months')
+
+// Test decimal Lakh amounts (e.g. 1.5 Lakh)
+const testDecimalForm: FormData = {
+  ...testPrimeForm,
+  amount: '1.5',
+}
+const formattedDecimal = formatPredictionPayload(testDecimalForm)
+assertEquals(formattedDecimal.amount, 1.5, 'Payload preserves decimal loan amount in Lakhs (1.5)')
+assertEquals(formattedDecimal.amount_in_lakhs, true, 'Decimal loan amount maintains amount_in_lakhs as true')
 
 console.log(`\n========================================`)
 console.log(`Test Results: ${passed} Passed, ${failed} Failed`)

@@ -2,10 +2,160 @@ import type { Application, FormData, Outcome, RiskTier } from '../types'
 import { calculateHouseholdIncome, parseFinancialNumber } from '../utils/finance'
 
 /**
+ * Configurable API Base URL pointing to the FastAPI backend.
+ * Uses Vite environment variable VITE_API_BASE_URL if configured,
+ * defaulting to the local development server at http://127.0.0.1:8000.
+ */
+export const API_BASE_URL =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) ||
+  'http://127.0.0.1:8000'
+
+export type BackendPredictionRequest = {
+  gender: string
+  married: string
+  dependents: string
+  education: string
+  selfEmployed: string
+  income: number
+  coIncome: number
+  amount: number
+  amount_in_lakhs?: boolean
+  term: number
+  credit: string
+  zone: string
+}
+
+export type BackendPredictionResponse = {
+  outcome: Outcome
+  approved: boolean
+  approval_probability: number
+  rejection_probability: number
+  risk_tier: RiskTier
+  score: number
+  model_version: string
+  message: string
+}
+
+export type BackendHealthResponse = {
+  status: 'ok' | 'degraded' | 'error'
+  model_loaded: boolean
+  model_version?: string
+  timestamp: string
+}
+
+/**
+ * Formats user-submitted form data into the exact schema expected by the FastAPI backend.
+ */
+export function formatPredictionPayload(f: FormData): BackendPredictionRequest {
+  const applicantIncome = parseFinancialNumber(f.income)
+  const coApplicantIncome = parseFinancialNumber(f.coIncome)
+  const amountLakh = parseFinancialNumber(f.amount)
+  const termMonths = parseFinancialNumber(f.term) || 360
+
+  return {
+    gender: f.gender || 'Male',
+    married: f.married,
+    dependents: f.dependents,
+    education: f.education,
+    selfEmployed: f.selfEmployed || 'No',
+    income: applicantIncome,
+    coIncome: coApplicantIncome,
+    amount: amountLakh,
+    amount_in_lakhs: true,
+    term: termMonths,
+    credit: f.credit,
+    zone: f.zone,
+  }
+}
+
+/**
+ * Checks connection and model readiness with the FastAPI backend.
+ */
+export async function checkBackendHealth(): Promise<BackendHealthResponse> {
+  const response = await fetch(`${API_BASE_URL}/health`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+  })
+
+  if (!response.ok) {
+    throw new Error(`Backend healthcheck returned status ${response.status}`)
+  }
+
+  return response.json()
+}
+
+/**
+ * Executes a real-time loan approval prediction by calling the FastAPI backend inference service.
+ * Connects the React UI directly to the trained Random Forest machine learning pipeline.
+ */
+export async function predictLoan(f: FormData): Promise<Omit<Application, 'id' | 'date'>> {
+  const payload = formatPredictionPayload(f)
+
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}/predict`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+  } catch (netErr: unknown) {
+    const errorMsg =
+      netErr instanceof Error ? netErr.message : 'Network connection failed'
+    throw new Error(
+      `Cannot connect to LoanGuard Backend API at ${API_BASE_URL}. Ensure the FastAPI server is running. (${errorMsg})`,
+    )
+  }
+
+  if (!response.ok) {
+    let errorDetail = `Backend prediction request failed with status ${response.status}`
+    try {
+      const errJson = await response.json()
+      if (errJson.details && Array.isArray(errJson.details)) {
+        errorDetail = errJson.details.join('; ')
+      } else if (errJson.message) {
+        errorDetail = errJson.message
+      } else if (errJson.detail) {
+        errorDetail = typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail)
+      }
+    } catch {
+      // Non-JSON response fallback
+    }
+    throw new Error(errorDetail)
+  }
+
+  const result: BackendPredictionResponse = await response.json()
+
+  const applicantIncome = payload.income
+  const coApplicantIncome = payload.coIncome
+  const householdIncome = calculateHouseholdIncome(applicantIncome, coApplicantIncome)
+  const amount = payload.amount
+  const term = payload.term
+
+  return {
+    amount,
+    income: householdIncome,
+    applicantIncome,
+    coApplicantIncome,
+    outcome: result.outcome,
+    risk: result.risk_tier,
+    score: result.score,
+    zone: f.zone,
+    education: f.education,
+    credit: f.credit,
+    term,
+    approvalProbability: result.approval_probability,
+    rejectionProbability: result.rejection_probability,
+    modelVersion: result.model_version,
+    message: result.message,
+  }
+}
+
+/**
  * Deterministic Client-Side Demo Prediction Service
- * 
- * NOTE: This is a transparent rules-based prototype engine for Phase 1.
- * In Phase 6, this service function will be connected to the FastAPI endpoint POST /api/predict.
+ * Preserved for offline unit testing and test suites.
  */
 export function evaluateDemoLoan(f: FormData): Omit<Application, 'id' | 'date'> {
   const applicantIncome = parseFinancialNumber(f.income)

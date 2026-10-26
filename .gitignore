@@ -30,6 +30,7 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 *.joblib
+!models/loan_approval_model.joblib
 *.pkl
 
 # Local Secrets & IDE

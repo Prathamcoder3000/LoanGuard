@@ -18,20 +18,29 @@ export function Result({ app, go }: ResultProps) {
         <div className="result-symbol" aria-hidden="true">
           {approved ? <Check /> : <X />}
         </div>
-        <span className="eyebrow">DEMO PREDICTION RESULT</span>
+        <span className="eyebrow">
+          {app.modelVersion ? `ML MODEL v${app.modelVersion} PREDICTION RESULT` : 'PREDICTION RESULT'}
+        </span>
         <h1>{app.outcome}</h1>
         <p>
-          {approved
-            ? 'The application meets the current demo heuristic criteria.'
-            : 'The application does not meet the current demo heuristic criteria.'}
+          {app.message ||
+            (approved
+              ? 'The applicant satisfies machine learning underwriting criteria.'
+              : 'The applicant does not satisfy current underwriting threshold.')}
         </p>
         <div className="score-line">
           <span style={{ width: `${app.score}%` }} />
         </div>
         <div className="score-meta">
-          <strong>Demo score: {app.score}/100</strong>
+          <strong>Approval confidence: {app.score}/100</strong>
           <Badge
-            text={`${app.risk} risk`}
+            text={
+              app.risk === 'Low'
+                ? 'Favorable approval indicators'
+                : app.risk === 'High'
+                ? 'Unfavorable approval indicators'
+                : 'Moderate approval indicators'
+            }
             tone={app.risk === 'Low' ? 'green' : app.risk === 'High' ? 'red' : 'amber'}
           />
         </div>
@@ -41,7 +50,7 @@ export function Result({ app, go }: ResultProps) {
         <div className="card">
           <CardHead
             title="What influenced this result"
-            subtitle="Rule-based demo factors, not ML feature importance"
+            subtitle={app.modelVersion ? "Applicant profile factors evaluated by ML pipeline" : "Applicant profile factors"}
           />
           <div className="factors">
             <Factor
@@ -70,6 +79,12 @@ export function Result({ app, go }: ResultProps) {
         <div className="card summary">
           <CardHead title="Application summary" subtitle="Details of submitted profile" />
           <SummaryRow label="Reference ID" value={app.id} />
+          {app.approvalProbability !== undefined && (
+            <SummaryRow label="Approval probability" value={`${(app.approvalProbability * 100).toFixed(1)}%`} />
+          )}
+          {app.modelVersion && (
+            <SummaryRow label="Model version" value={`v${app.modelVersion}`} />
+          )}
           <SummaryRow label="Loan amount" value={formatINR(app.amount * 100000)} />
           <SummaryRow label="Household income" value={`${formatINR(app.income)} / mo`} />
           <SummaryRow label="Term" value={`${app.term / 12} years (${app.term} months)`} />

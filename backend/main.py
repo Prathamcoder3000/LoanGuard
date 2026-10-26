@@ -1,0 +1,300 @@
+"""
+LoanGuard — FastAPI Backend Inference Server (Phase 5)
+======================================================
+Production-ready REST API exposing endpoints for health monitoring, model metadata,
+and real-time loan approval prediction powered by the trained Random Forest pipeline.
+
+Usage:
+  python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+"""
+
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import sys
+from typing import Any, Dict, List, Optional
+
+import joblib
+import numpy as np
+import pandas as pd
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+# Ensure project root is available in sys.path
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+if str(PROJECT_ROOT / "backend") not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT / "backend"))
+
+from backend.schemas import (
+    HealthResponse,
+    LoanPredictionRequest,
+    LoanPredictionResponse,
+    ModelInfoResponse,
+)
+from ml.preprocessing import (
+    ALL_FEATURE_COLUMNS,
+    map_frontend_to_model_input,
+)
+
+MODEL_FILE_PATH = PROJECT_ROOT / "models" / "loan_approval_model.joblib"
+METADATA_FILE_PATH = PROJECT_ROOT / "models" / "model_metadata.json"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Application lifespan context manager:
+    Loads the trained scikit-learn pipeline and operational metadata once on startup.
+    """
+    app.state.pipeline = None
+    app.state.metadata = {}
+
+    # 1. Load trained model pipeline
+    if MODEL_FILE_PATH.exists():
+        try:
+            app.state.pipeline = joblib.load(MODEL_FILE_PATH)
+            print(f"[LoanGuard API] Successfully loaded model artifact from {MODEL_FILE_PATH}")
+        except Exception as e:
+            print(f"[LoanGuard API ERROR] Failed to load model artifact: {e}")
+    else:
+        print(f"[LoanGuard API WARNING] Model artifact not found at {MODEL_FILE_PATH}")
+
+    # 2. Load model metadata
+    if METADATA_FILE_PATH.exists():
+        try:
+            with open(METADATA_FILE_PATH, "r", encoding="utf-8") as f:
+                app.state.metadata = json.load(f)
+            print(f"[LoanGuard API] Loaded metadata: version {app.state.metadata.get('model_version', '1.0.0')}")
+        except Exception as e:
+            print(f"[LoanGuard API WARNING] Failed to parse metadata file: {e}")
+
+    yield
+
+    # Teardown logic
+    app.state.pipeline = None
+    app.state.metadata = {}
+
+
+app = FastAPI(
+    title="LoanGuard Prediction API",
+    description="Machine Learning Underwriting & Loan Approval Prediction Service",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+# Configure CORS for local development environments
+default_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8443",
+    "http://127.0.0.1:8443",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+env_origins = os.getenv("ALLOWED_ORIGINS", "")
+allowed_origins = [o.strip() for o in env_origins.split(",") if o.strip()] if env_origins else default_origins
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Transforms Pydantic validation errors into readable client error messages."""
+    errors = []
+    for error in exc.errors():
+        field = " -> ".join(str(loc) for loc in error["loc"] if loc != "body")
+        errors.append(f"Field '{field}': {error['msg']}")
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": "Validation Error",
+            "message": "Invalid applicant payload submitted.",
+            "details": errors,
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def generic_exception_handler(request: Request, exc: Exception):
+    """Prevents sensitive stack traces from leaking to clients on internal errors."""
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "error": "Internal Server Error",
+            "message": "An unexpected error occurred during prediction processing.",
+        },
+    )
+
+
+# --- API Routes ---
+
+@app.get("/health", response_model=HealthResponse, tags=["System"])
+@app.get("/api/health", response_model=HealthResponse, tags=["System"])
+def get_health(request: Request) -> HealthResponse:
+    """
+    Liveness and readiness health check endpoint.
+    Reports whether the ML pipeline is loaded and ready for inference.
+    """
+    model_loaded = request.app.state.pipeline is not None
+    version = request.app.state.metadata.get("model_version", "1.0.0") if model_loaded else None
+    current_time = datetime.now(timezone.utc).isoformat()
+
+    return HealthResponse(
+        status="ok" if model_loaded else "degraded",
+        model_loaded=model_loaded,
+        model_version=version,
+        timestamp=current_time,
+    )
+
+
+@app.get("/model-info", response_model=ModelInfoResponse, tags=["Model"])
+@app.get("/api/model-info", response_model=ModelInfoResponse, tags=["Model"])
+def get_model_info(request: Request) -> ModelInfoResponse:
+    """
+    Returns public metadata and verified performance benchmarks for the loaded model artifact.
+    """
+    if request.app.state.pipeline is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Machine learning model pipeline is not loaded.",
+        )
+
+    meta = request.app.state.metadata
+    test_metrics = meta.get("held_out_test_metrics", {})
+    summary_metrics = {
+        "test_accuracy": test_metrics.get("accuracy", 0.8537),
+        "test_balanced_accuracy": test_metrics.get("balanced_accuracy", 0.7704),
+        "test_roc_auc": test_metrics.get("roc_auc", 0.8339),
+        "macro_f1": test_metrics.get("macro_f1", 0.8016),
+        "evaluation_sample_size": 123,
+    }
+
+    return ModelInfoResponse(
+        model_name=meta.get("model_name", "LoanGuard Random Forest Loan Approval Pipeline"),
+        model_version=meta.get("model_version", "1.0.0"),
+        framework=meta.get("framework", "scikit-learn"),
+        target_column=meta.get("target_column", "Loan_Status"),
+        feature_columns=meta.get("feature_columns", ALL_FEATURE_COLUMNS),
+        target_mapping=meta.get("target_mapping", {"Rejected": 0, "Approved": 1}),
+        selected_hyperparameters=meta.get("selected_hyperparameters", {}),
+        test_metrics_summary=summary_metrics,
+        model_ready=True,
+    )
+
+
+@app.post("/predict", response_model=LoanPredictionResponse, tags=["Prediction"])
+@app.post("/api/predict", response_model=LoanPredictionResponse, tags=["Prediction"])
+def predict_loan(request: Request, payload: LoanPredictionRequest) -> LoanPredictionResponse:
+    """
+    Evaluates an applicant against the trained scikit-learn machine learning pipeline.
+
+    Process:
+      1. Validates input schema via Pydantic.
+      2. Converts units (Lakhs to Thousands) and normalizes categories.
+      3. Passes structured DataFrame into pipeline.
+      4. Calculates approval probability and assigns credit risk tier.
+      5. Emits structured JSON response with decision explanation.
+    """
+    pipeline = request.app.state.pipeline
+    if pipeline is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Machine learning model pipeline is not currently loaded.",
+        )
+
+    # Convert Pydantic request to dictionary format expected by contract mapper
+    form_dict = {
+        "gender": payload.gender,
+        "married": payload.married,
+        "dependents": payload.dependents,
+        "education": payload.education,
+        "selfEmployed": payload.self_employed,
+        "income": payload.income,
+        "coIncome": payload.co_income,
+        "amount": payload.amount,
+        "term": payload.term,
+        "credit": payload.credit,
+        "zone": payload.zone,
+    }
+
+    try:
+        # map_frontend_to_model_input handles Lakhs -> Thousands scaling and normalization
+        mapped_df = map_frontend_to_model_input(form_dict)
+
+        # If user explicitly marked amount_in_lakhs as False, override with direct thousands
+        if not payload.amount_in_lakhs:
+            mapped_df.at[0, "LoanAmount"] = float(payload.amount)
+
+        # Run model inference
+        pred_label = int(pipeline.predict(mapped_df)[0])
+        probabilities = pipeline.predict_proba(mapped_df)[0]
+
+        # Locate class indices dynamically without assuming class order
+        classes_list = list(pipeline.classes_)
+        idx_approved = classes_list.index(1) if 1 in classes_list else 1
+        idx_rejected = classes_list.index(0) if 0 in classes_list else 0
+
+        prob_approval = float(probabilities[idx_approved])
+        prob_rejection = float(probabilities[idx_rejected])
+
+        approved = bool(pred_label == 1)
+        outcome = "Approved" if approved else "Not approved"
+
+        # Determine risk tier based on approval probability
+        if prob_approval >= 0.70:
+            risk_tier = "Low"
+        elif prob_approval >= 0.45:
+            risk_tier = "Moderate"
+        else:
+            risk_tier = "High"
+
+        # Score on a 0-100 scale directly reflecting approval confidence
+        score = int(round(prob_approval * 100))
+        score = max(5, min(95, score))
+
+        model_version = request.app.state.metadata.get("model_version", "1.0.0")
+
+        indicator_label = (
+            "Favorable approval indicators"
+            if risk_tier == "Low"
+            else ("Unfavorable approval indicators" if risk_tier == "High" else "Moderate approval indicators")
+        )
+        if approved:
+            message = (
+                f"Applicant satisfies underwriting criteria with {prob_approval*100:.1f}% "
+                f"approval confidence ({indicator_label})."
+            )
+        else:
+            message = (
+                f"Applicant does not satisfy current underwriting threshold. "
+                f"Assessed rejection likelihood is {prob_rejection*100:.1f}% ({indicator_label})."
+            )
+
+        return LoanPredictionResponse(
+            outcome=outcome,
+            approved=approved,
+            approval_probability=round(prob_approval, 4),
+            rejection_probability=round(prob_rejection, 4),
+            risk_tier=risk_tier,
+            score=score,
+            model_version=model_version,
+            message=message,
+        )
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Inference processing error: {str(e)}",
+        )

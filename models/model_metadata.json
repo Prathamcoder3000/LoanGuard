@@ -1,0 +1,122 @@
+{
+  "model_name": "LoanGuard Random Forest Loan Approval Pipeline",
+  "model_version": "1.0.0",
+  "created_at_utc": "2026-10-26T14:31:29.935702+00:00",
+  "framework": "scikit-learn",
+  "python_version": "3.14.0",
+  "primary_dataset": "data/raw/train_u6lujuX_CVtuZ9i.csv",
+  "target_column": "Loan_Status",
+  "target_mapping": {
+    "Rejected": 0,
+    "Approved": 1
+  },
+  "feature_columns": [
+    "ApplicantIncome",
+    "CoapplicantIncome",
+    "LoanAmount",
+    "Loan_Amount_Term",
+    "Gender",
+    "Married",
+    "Dependents",
+    "Education",
+    "Self_Employed",
+    "Property_Area",
+    "Credit_History"
+  ],
+  "selected_hyperparameters": {
+    "classifier__class_weight": null,
+    "classifier__max_depth": 4,
+    "classifier__min_samples_leaf": 2,
+    "classifier__min_samples_split": 2,
+    "classifier__n_estimators": 50
+  },
+  "cross_validation_performance": [
+    {
+      "model": "Gradient Boosting",
+      "cv_accuracy_mean": 0.7738,
+      "cv_accuracy_std": 0.041,
+      "cv_balanced_acc_mean": 0.6696,
+      "cv_balanced_acc_std": 0.0512,
+      "cv_f1_macro_mean": 0.684,
+      "cv_roc_auc_mean": 0.7415,
+      "cv_roc_auc_std": 0.0764
+    },
+    {
+      "model": "Random Forest",
+      "cv_accuracy_mean": 0.7616,
+      "cv_accuracy_std": 0.0514,
+      "cv_balanced_acc_mean": 0.6679,
+      "cv_balanced_acc_std": 0.0633,
+      "cv_f1_macro_mean": 0.6785,
+      "cv_roc_auc_mean": 0.736,
+      "cv_roc_auc_std": 0.0949
+    },
+    {
+      "model": "Logistic Regression",
+      "cv_accuracy_mean": 0.7983,
+      "cv_accuracy_std": 0.0438,
+      "cv_balanced_acc_mean": 0.691,
+      "cv_balanced_acc_std": 0.0619,
+      "cv_f1_macro_mean": 0.7091,
+      "cv_roc_auc_mean": 0.7272,
+      "cv_roc_auc_std": 0.0851
+    },
+    {
+      "model": "Support Vector Machine",
+      "cv_accuracy_mean": 0.7901,
+      "cv_accuracy_std": 0.048,
+      "cv_balanced_acc_mean": 0.6798,
+      "cv_balanced_acc_std": 0.0662,
+      "cv_f1_macro_mean": 0.6952,
+      "cv_roc_auc_mean": 0.7215,
+      "cv_roc_auc_std": 0.0506
+    },
+    {
+      "model": "Decision Tree",
+      "cv_accuracy_mean": 0.7616,
+      "cv_accuracy_std": 0.0604,
+      "cv_balanced_acc_mean": 0.6771,
+      "cv_balanced_acc_std": 0.0642,
+      "cv_f1_macro_mean": 0.6866,
+      "cv_roc_auc_mean": 0.7109,
+      "cv_roc_auc_std": 0.0808
+    },
+    {
+      "model": "Baseline (Dummy)",
+      "cv_accuracy_mean": 0.6864,
+      "cv_accuracy_std": 0.004,
+      "cv_balanced_acc_mean": 0.5,
+      "cv_balanced_acc_std": 0.0,
+      "cv_f1_macro_mean": 0.407,
+      "cv_roc_auc_mean": 0.5,
+      "cv_roc_auc_std": 0.0
+    }
+  ],
+  "held_out_test_metrics": {
+    "accuracy": 0.8537,
+    "balanced_accuracy": 0.7704,
+    "roc_auc": 0.8339,
+    "brier_score": 0.1393,
+    "macro_f1": 0.8016,
+    "rejected_class_0": {
+      "precision": 0.9545,
+      "recall": 0.5526,
+      "f1_score": 0.7,
+      "support": 38
+    },
+    "approved_class_1": {
+      "precision": 0.8317,
+      "recall": 0.9882,
+      "f1_score": 0.9032,
+      "support": 85
+    },
+    "confusion_matrix": {
+      "true_negatives": 21,
+      "false_positives": 17,
+      "false_negatives": 1,
+      "true_positives": 84
+    }
+  },
+  "artifact_file": "loan_approval_model.joblib",
+  "license_and_usage": "Educational & academic project use only. Not for real commercial credit underwriting without legal and regulatory compliance review."
+}
