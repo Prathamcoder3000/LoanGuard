@@ -1,65 +1,103 @@
 # LoanGuard System Architecture
 
 ## Overview
-LoanGuard is an intelligent loan eligibility and risk assessment system developed for academic and fintech prototyping. It combines a modern React frontend with a planned Python FastAPI backend serving scikit-learn machine learning classification models.
+LoanGuard is an intelligent loan eligibility and risk assessment system developed for academic demonstration and financial underwriting decision support. It features a modern React 19 + TypeScript frontend, a Python FastAPI REST API backend, persistent SQLite-based authentication with OWASP-compliant PBKDF2-HMAC-SHA256 password security, and an offline-trained scikit-learn Random Forest classification pipeline.
 
 ---
 
-## Architecture Flow
+## Architectural Flow & Integration Map
 
-```
-[ Frontend: React 19 + TypeScript + Tailwind CSS ]
+```text
+[ Client Tier: React 19 + TypeScript + Tailwind CSS v4 ]
    │
-   │ 1. User inputs applicant & financial data (monthly income, loan amount in lakh, credit, zone)
-   │ 2. Client validates ranges, required fields, and prevents malformed inputs
-   │ 3. Phase 1: Local deterministic evaluation via evaluateDemoLoan()
-   │    Phase 6: Async HTTP POST /api/predict
+   ├── Public Landing Page: Model benchmarks, governance, and institutional capabilities
+   ├── Authentication Layer: Login and Registration with HttpOnly cookie credentials
+   ├── Guest Mode: Direct exploration option for seamless evaluation
+   ├── Prediction Form: Real-time INR financial validation & numeric range checks
+   │
+   │ 1. User submits applicant profile (11 features: income, amount in lakhs, credit, zone, etc.)
+   │ 2. Client parses numbers, prevents string concatenation bugs, formats payload
+   │ 3. Asynchronous HTTP POST /predict (with credentials: 'include')
    ▼
-[ Backend: Python FastAPI Service (Future Phase 6) ]
+[ Service Tier: Python FastAPI REST API (port 8000) ]
    │
-   │ 4. Request validation via Pydantic schemas (LoanApplicationSchema)
-   │ 5. Feature transformation (Lakh to thousands conversion, category mapping)
-   │ 6. scikit-learn Pipeline (Imputation -> Encoding -> Classifier)
-   │ 7. Model evaluation (predict & predict_proba)
-   │ 8. Attribution & risk profiling
+   ├── CORS Middleware: Configured origin whitelist with credentials support
+   ├── Security Headers: HttpOnly, SameSite=Lax, dynamic Secure cookie handling
+   ├── Authentication & Rate Limiting: 600,000-iteration PBKDF2 with SHA-256 session token hashing
+   ├── Request Validation: Pydantic v2 schemas validating ranges and enumerations
+   ├── Unit Conversion: Lakhs (₹) to thousands (₹'000) matching dataset distribution
+   │
+   │ 4. Invokes ml.preprocessing.map_frontend_to_model_input
+   │ 5. Executes Scikit-learn Pipeline (SimpleImputer -> OneHotEncoder -> StandardScaler -> Classifier)
+   │ 6. Computes predict() outcome and predict_proba() approval probability
+   │ 7. Evaluates underwriting risk tier (Low, Moderate, High) and calibrated confidence score [0-100]
    ▼
 [ Response Payload ]
    {
-     "applicationId": "LG-938210-482",
      "outcome": "Approved",
-     "confidenceScore": 86,
-     "probability": 0.864,
-     "riskTier": "Low",
-     "factors": [...]
+     "approved": true,
+     "approval_probability": 0.6372,
+     "rejection_probability": 0.3628,
+     "risk_tier": "Moderate",
+     "score": 64,
+     "model_version": "1.0.0",
+     "message": "Applicant satisfies underwriting criteria with 63.7% approval confidence (Moderate approval indicators)."
    }
    │
    ▼
-[ Frontend: Result Presentation ]
-   - Outcome Banner (Approved / Declined)
-   - Risk Badge (Low / Moderate / High)
-   - Contributor Factors
-   - Persistent History (localStorage)
+[ Presentation & Client State ]
+   - Result Presentation: Visual outcome banner, probability metric, score progressbar
+   - Local Record Storage: Browser localStorage isolation (`loanguard-applications`)
+   - Diagnostics: Live backend health check (`/health`) and model metadata inspection (`/model-info`)
 ```
 
 ---
 
-## Strategy B1: Guest Access First
-In Phase 1, the user enters directly into the operational dashboard without sign-in hurdles. Future authentication (JWT / OAuth2) will wrap around this core application shell in Phase 9 without requiring UI rewrites.
+## Data & Persistence Strategy
+
+1. **User Credentials & Sessions (Server-Side Persistence):**
+   - Stored in SQLite (`data/loanguard_auth.db`) with WAL mode for concurrency.
+   - Passwords stored as `pbkdf2_sha256$600000$<salt>$<hash>`.
+   - Active session tokens stored only as one-way SHA-256 digests.
+   - Full server-side revocation on sign-out.
+
+2. **Prediction Applications (Client-Side Isolation):**
+   - Stored in browser `localStorage` (`loanguard-applications`).
+   - Ensures zero cross-tenant data leakage between client workstations in shared lab environments.
+
+3. **Machine Learning Model Artifacts (Serialized Pipelines):**
+   - Preprocessing + tuned Random Forest saved in `models/loan_approval_model.joblib`.
+   - Benchmark performance and metadata recorded in `models/model_metadata.json`.
 
 ---
 
-## Project Structure
+## Project Directory Structure
+
 ```text
 LoanGuard/
-├── src/                # Modular React application
-│   ├── components/     # Reusable UI, forms, and page views
-│   ├── types/          # TypeScript definitions
-│   ├── utils/          # Finance math, formatting, storage
-│   └── services/       # Prediction service abstraction
-├── backend/            # FastAPI service (Planned Phase 6)
-├── ml/                 # Model training and notebook research (Planned Phases 3-5)
-├── data/               # Raw and processed datasets (Planned Phases 2-3)
-├── tests/              # Automated unit tests
-├── docs/               # System architecture and specifications
-└── package.json        # Frontend configuration and npm scripts
+├── backend/            # FastAPI inference service, auth engine, SQLite storage
+│   ├── auth.py         # PBKDF2-HMAC-SHA256 (600k iterations) & session management
+│   ├── database.py     # SQLite connection, WAL mode, user & session persistence
+│   ├── main.py         # FastAPI app, CORS, reverse proxy trust, REST endpoints
+│   ├── schemas.py      # Pydantic v2 data models & validation schemas
+│   └── tests/          # 36 automated unit & integration tests
+├── data/               # Raw and processed historical loan datasets
+│   ├── raw/            # train_u6lujuX_CVtuZ9i.csv (614 rows × 13 columns)
+│   └── loanguard_auth.db # SQLite authentication database
+├── docs/               # System architecture, model card, EDA, and audit reports
+├── frontend/           # React 19 + TypeScript 5.7 + Tailwind CSS v4
+│   ├── src/
+│   │   ├── components/ # Landing, auth, dashboard, prediction, result, history, insights
+│   │   ├── context/    # AuthContext providing session state & refresh
+│   │   ├── services/   # REST client API services (authService, predictionService)
+│   │   └── utils/      # Financial math (INR formatting, EMI), localStorage helpers
+│   └── package.json    # Frontend dependencies and build scripts
+├── ml/                 # Machine learning pipeline training, preprocessing, evaluation
+│   ├── evaluate.py     # Model evaluation and metric benchmarking
+│   ├── preprocessing.py# Scikit-learn ColumnTransformer definition
+│   └── train.py        # Stratified split, grid search, and joblib export
+├── models/             # Trained artifacts (loan_approval_model.joblib, metadata)
+├── reports/            # Confusion matrices, ROC curves, and metric summaries
+├── scripts/            # API smoke tests and dataset inspection utilities
+└── tests/              # 33 Python ML/data tests & 67 TypeScript frontend tests
 ```

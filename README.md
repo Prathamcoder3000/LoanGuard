@@ -180,6 +180,18 @@ Evaluates an applicant against the trained pipeline.
   }
   ```
 
+### 4. `POST /api/auth/register`
+Registers a new underwriter account, hashes password via PBKDF2-HMAC-SHA256 (600,000 iterations), issues a 256-bit cryptographically random session, stores its SHA-256 digest in SQLite, and sets a secure `HttpOnly`, `SameSite=Lax` session cookie.
+
+### 5. `POST /api/auth/login`
+Validates credentials against stored hash (with automatic rehash migration for legacy work factors), applies IP-based rate limiting, stores the session token's SHA-256 hash in SQLite, and sets the `HttpOnly` session cookie.
+
+### 6. `POST /api/auth/logout`
+Revokes the active session server-side (`is_revoked = 1`), validates request origin against allowed origins to prevent cross-site logout CSRF, and clears the session cookie.
+
+### 7. `GET /api/auth/me`
+Protected session verification endpoint. Returns sanitized underwriter identity (`id`, `email`, `full_name`, `role`). Returns HTTP 401 if unauthenticated or expired.
+
 ---
 
 ## 🚀 Reproducible Startup Procedure
@@ -232,10 +244,13 @@ To stop either service gracefully:
 - Confirm termination if prompted (`Y`).
 
 ### Environment Variables (.env)
-A `.env.example` file is included in the project root. To configure custom network ports or origins:
+A `.env.example` file is included in the project root. Key configuration options:
 - `VITE_API_BASE_URL`: Base URL for backend calls (default: `http://127.0.0.1:8000`).
 - `PORT`: Frontend development server port (default: `8443` in Figma Make, `5173` in Vite).
-- `ALLOWED_ORIGINS`: Comma-separated CORS origins allowed by FastAPI.
+- `ALLOWED_ORIGINS`: Comma-separated CORS origins allowed by FastAPI (e.g. `http://localhost:5173,http://localhost:8443`).
+- `SECURE_COOKIES`: Set `true` in production to enforce `Secure` attribute on HttpOnly cookies.
+- `TRUSTED_PROXIES`: Comma-separated list of trusted reverse proxy IPs (default: `127.0.0.1,::1`). Forwarded `X-Forwarded-Proto` headers are only evaluated when coming from trusted proxies.
+- `ENVIRONMENT`: Set to `production` in production deployment.
 
 ---
 
@@ -244,23 +259,26 @@ A `.env.example` file is included in the project root. To configure custom netwo
 The project includes four automated test suites verifying all layers from unit contracts to end-to-end inference:
 
 ```bash
-# 1. Frontend Unit, Contract & Regression Tests (61 passed)
+# 1. Frontend Unit, Contract & Financial Regression Tests (67 passed)
 npm test
 
 # 2. Frontend Production Bundle Build Verification
 npm run build
 
-# 3. Backend FastAPI Integration & Schema Tests (22 passed)
+# 3. Backend FastAPI Integration, Auth & Security Tests (36 passed)
 python -m unittest discover backend/tests -v
 
 # 4. ML Preprocessing, Data Integrity & Training Pipeline Tests (33 passed)
 python -m unittest discover tests -p "test_*.py" -v
 
-# 5. Live Backend API Smoke Test Runner (4 passed)
+# 5. Live Backend API Smoke Test Runner (8 passed)
 python scripts/smoke_test_api.py
+
+# 6. End-to-End 20 User Journey Scenarios Verification (20 passed)
+python scripts/verify_e2e_scenarios.py
 ```
 
-**Total Verified Automated Tests**: 116 unit & integration tests passing across all suites.
+**Total Verified Automated Tests**: 136 core unit, integration, and security tests + 20 E2E journey scenario checks + 8 live API smoke tests passing with 0 failures across all test suites.
 
 ---
 
