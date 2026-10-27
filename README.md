@@ -527,8 +527,8 @@ python scripts/verify_e2e_scenarios.py
 ## 👥 Authors & Project Credits
 
 Developed by:
-- **Prathamesh Shelar**
+- **Prathamesh Shelar** ([@Prathamcoder3000](https://github.com/Prathamcoder3000))
 - **Swarangi Savekar** ([@swarangisavekar07-cmd](https://github.com/swarangisavekar07-cmd))
-- **Ketaki Patil**
+- **Ketaki Patil** ([@Ketaki2006](https://github.com/Ketaki2006))
 
 *Academic Machine Learning Project — 2026.*
