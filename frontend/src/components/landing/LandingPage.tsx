@@ -258,9 +258,9 @@ export function LandingPage({
                   <div className="text-2xl font-bold text-[var(--text)] tabular-nums">0.8339</div>
                   <div className="text-xs text-[var(--muted)] font-medium mt-0.5">ROC-AUC Score</div>
                 </div>
-                <div>
-                  <div className="text-2xl font-bold text-[var(--text)] tabular-nums">11 Parameters</div>
-                  <div className="text-xs text-[var(--muted)] font-medium mt-0.5">Audit Features</div>
+                <div title="11 Underwriting Attributes: Applicant Income, Coapplicant Income, Loan Amount, Term, Credit History, Education, Dependents, Marital Status, Gender, Self-Employment, and Property Zone">
+                  <div className="text-2xl font-bold text-[var(--text)] tabular-nums">11 Features</div>
+                  <div className="text-xs text-[var(--muted)] font-medium mt-0.5">Assessed Inputs</div>
                 </div>
               </div>
             </div>
@@ -279,7 +279,7 @@ export function LandingPage({
                         Underwriting Evaluation
                       </div>
                       <div className="text-sm font-semibold text-[var(--text)]">
-                        Applicant Profile #LG-4821
+                        Sample Scenario #LG-4821 (Illustrative)
                       </div>
                     </div>
                   </div>

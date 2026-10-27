@@ -275,7 +275,7 @@ export function RegisterPage({
                 </div>
                 <div className="flex items-start gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-[var(--approved)] shrink-0 mt-0.5" />
-                  <span>100,000 PBKDF2 iterations protecting credentials against offline cracking</span>
+                  <span>600,000 PBKDF2 iterations (OWASP compliant) protecting credentials against offline cracking</span>
                 </div>
                 <div className="flex items-start gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-[var(--approved)] shrink-0 mt-0.5" />

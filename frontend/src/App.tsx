@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { Application, Page } from './types'
+import { STORAGE_KEYS } from './utils/storage'
 import {
-  clearStoredApplications,
-  getStoredApplications,
-  setStoredApplications,
-  STORAGE_KEYS,
-} from './utils/storage'
+  clearApplications,
+  fetchApplications,
+  saveApplication,
+} from './services/applicationService'
 import { Sidebar } from './components/layout/Sidebar'
 import { Topbar } from './components/layout/Topbar'
 import { Dashboard } from './components/dashboard/Dashboard'
@@ -34,7 +34,7 @@ function getInitialRoute(): RoutePath {
 }
 
 function AppInner() {
-  const { user, isAuthenticated, logout } = useAuth()
+  const { user, isAuthenticated, loading: authLoading, logout } = useAuth()
   const [route, setRoute] = useState<RoutePath>(getInitialRoute)
   const [page, setPage] = useState<Page>('dashboard')
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -45,8 +45,38 @@ function AppInner() {
       return false
     }
   })
-  const [apps, setApps] = useState<Application[]>(() => getStoredApplications())
+  const [apps, setApps] = useState<Application[]>([])
+  const [appsLoading, setAppsLoading] = useState<boolean>(true)
   const [last, setLast] = useState<Application | null>(null)
+
+  // Fetch applications whenever authentication status or user ID changes
+  useEffect(() => {
+    if (authLoading) return
+
+    let isMounted = true
+    setAppsLoading(true)
+    setApps([])
+    setLast(null)
+
+    fetchApplications(isAuthenticated)
+      .then((data) => {
+        if (isMounted) {
+          setApps(data)
+          setAppsLoading(false)
+        }
+      })
+      .catch((err) => {
+        console.error('LoanGuard: Failed to load applications:', err)
+        if (isMounted) {
+          setApps([])
+          setAppsLoading(false)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [authLoading, isAuthenticated, user?.id])
 
   // Listen to browser popstate (back/forward navigation)
   useEffect(() => {
@@ -66,11 +96,6 @@ function AppInner() {
       // Storage unavailable or disabled
     }
   }, [dark])
-
-  // Sync applications state to localStorage
-  useEffect(() => {
-    setStoredApplications(apps)
-  }, [apps])
 
   const navigateRoute = (nextRoute: RoutePath) => {
     setRoute(nextRoute)
@@ -97,19 +122,27 @@ function AppInner() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const handleNewPrediction = (newApp: Application) => {
-    setApps((prev) => [newApp, ...prev])
-    setLast(newApp)
+  const handleNewPrediction = async (newApp: Application) => {
+    try {
+      const persisted = await saveApplication(newApp, isAuthenticated)
+      setApps((prev) => [persisted, ...prev])
+      setLast(persisted)
+    } catch {
+      setApps((prev) => [newApp, ...prev])
+      setLast(newApp)
+    }
     go('result')
   }
 
-  const handleClearHistory = () => {
-    clearStoredApplications()
+  const handleClearHistory = async () => {
+    await clearApplications(isAuthenticated)
     setApps([])
     setLast(null)
   }
 
   const handleSignOut = async () => {
+    setApps([])
+    setLast(null)
     await logout()
     navigateRoute('login')
   }
@@ -155,6 +188,19 @@ function AppInner() {
 
   // Dashboard content renderer
   const renderContent = () => {
+    if (appsLoading && (page === 'dashboard' || page === 'history' || page === 'insights')) {
+      return (
+        <div className="flex flex-col items-center justify-center py-24 text-[var(--muted)]">
+          <div
+            className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-full animate-spin mb-3"
+            role="status"
+            aria-label="Loading application records"
+          />
+          <p className="text-sm font-medium">Loading portfolio records...</p>
+        </div>
+      )
+    }
+
     switch (page) {
       case 'dashboard':
         return <Dashboard apps={apps} go={go} userName={effectiveUserName} />

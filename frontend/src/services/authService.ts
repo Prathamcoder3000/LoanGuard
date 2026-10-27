@@ -22,36 +22,20 @@ export interface AuthResponse {
   session_token?: string
 }
 
-const SESSION_TOKEN_KEY = 'loanguard_auth_token'
+/**
+ * In-memory token storage for automated test runners or headless non-cookie environments.
+ * In browser environments, authentication strictly relies on secure HttpOnly, SameSite=Lax
+ * cookies managed by the browser engine. Authentication tokens are NEVER exposed to JavaScript
+ * or persisted to localStorage / sessionStorage.
+ */
 let inMemoryToken: string | null = null
 
-/**
- * Stores the active session token in memory / sessionStorage for cross-origin or bearer fallback.
- */
 export function getSavedSessionToken(): string | null {
-  try {
-    if (typeof sessionStorage !== 'undefined') {
-      return sessionStorage.getItem(SESSION_TOKEN_KEY)
-    }
-  } catch {
-    // Fallback to memory
-  }
   return inMemoryToken
 }
 
 export function setSavedSessionToken(token: string | null): void {
   inMemoryToken = token
-  try {
-    if (typeof sessionStorage !== 'undefined') {
-      if (token) {
-        sessionStorage.setItem(SESSION_TOKEN_KEY, token)
-      } else {
-        sessionStorage.removeItem(SESSION_TOKEN_KEY)
-      }
-    }
-  } catch {
-    // Storage unavailable or disabled
-  }
 }
 
 /**

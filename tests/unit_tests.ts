@@ -284,6 +284,96 @@ assertEquals(getSavedSessionToken(), 'test_session_token_1234567890abcdef', 'Ses
 setSavedSessionToken(null)
 assertEquals(getSavedSessionToken(), null, 'Clearing session token sets state to null')
 
+console.log('\n--- 11. Testing Data Isolation & Guest Application Storage (Phase 10) ---')
+import {
+  STORAGE_KEYS,
+  INITIAL_DEMO_APPLICATIONS,
+  getGuestApplications,
+  setGuestApplications,
+  clearGuestApplications,
+} from '../frontend/src/utils/storage.ts'
+
+import {
+  fetchApplications,
+  saveApplication,
+  clearApplications,
+} from '../frontend/src/services/applicationService.ts'
+
+// Provide in-memory localStorage polyfill for Node.js test environment if needed
+const mockStorage: Record<string, string> = {}
+if (typeof globalThis.localStorage === 'undefined') {
+  ;(globalThis as any).localStorage = {
+    getItem: (key: string) => mockStorage[key] ?? null,
+    setItem: (key: string, val: string) => {
+      mockStorage[key] = String(val)
+    },
+    removeItem: (key: string) => {
+      delete mockStorage[key]
+    },
+    clear: () => {
+      for (const k of Object.keys(mockStorage)) delete mockStorage[k]
+    },
+  }
+}
+
+// 11.1 Demo applications validation
+assertEquals(INITIAL_DEMO_APPLICATIONS.length, 5, 'Demo dataset contains exactly 5 illustrative loan applications')
+assert(
+  INITIAL_DEMO_APPLICATIONS.every((a) => a.id.startsWith('DEMO-LG-')),
+  'Every demo loan application ID is explicitly prefixed with DEMO-LG-',
+)
+assert(
+  INITIAL_DEMO_APPLICATIONS.every((a) => a.outcome === 'Approved' || a.outcome === 'Not approved'),
+  'Every demo loan application has a valid underwriting outcome',
+)
+
+// 11.2 Storage keys validation
+assertEquals(STORAGE_KEYS.GUEST_APPLICATIONS, 'loanguard_guest_applications', 'Guest applications key is isolated as loanguard_guest_applications')
+assert(
+  (STORAGE_KEYS as any).USER_APPLICATIONS === undefined,
+  'Authenticated user history is strictly NOT stored under generic browser localStorage keys',
+)
+
+// 11.3 Guest applications retrieval fallback
+localStorage.removeItem(STORAGE_KEYS.GUEST_APPLICATIONS)
+localStorage.removeItem(STORAGE_KEYS.LEGACY_APPLICATIONS)
+const guestAppsInitial = getGuestApplications()
+assertEquals(guestAppsInitial.length, 5, 'Guest applications initial load falls back safely to the 5 demo records')
+
+// 11.4 Guest applications update and clear
+const customGuestApp: Application = {
+  id: 'DEMO-LG-9999',
+  date: new Date().toISOString(),
+  amount: 20,
+  income: 50000,
+  applicantIncome: 50000,
+  coApplicantIncome: 0,
+  outcome: 'Approved',
+  risk: 'Low',
+  score: 90,
+  zone: 'Urban',
+  education: 'Graduate',
+  credit: 'Good',
+  term: 360,
+  approvalProbability: 0.9,
+  rejectionProbability: 0.1,
+  modelVersion: '1.0.0',
+}
+
+setGuestApplications([customGuestApp])
+const updatedGuest = getGuestApplications()
+assertEquals(updatedGuest.length, 1, 'Guest application list updated to 1 application')
+assertEquals(updatedGuest[0].id, 'DEMO-LG-9999', 'Guest application stored correctly')
+
+clearGuestApplications()
+const clearedGuest = getGuestApplications()
+assertEquals(clearedGuest.length, 0, 'Guest applications clear sets list to empty array []')
+
+// 11.5 Application Service API functions exported
+assertEquals(typeof fetchApplications, 'function', 'fetchApplications is exported as a function')
+assertEquals(typeof saveApplication, 'function', 'saveApplication is exported as a function')
+assertEquals(typeof clearApplications, 'function', 'clearApplications is exported as a function')
+
 console.log(`\n========================================`)
 console.log(`Test Results: ${passed} Passed, ${failed} Failed`)
 console.log(`========================================\n`)
