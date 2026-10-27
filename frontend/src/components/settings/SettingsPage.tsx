@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react'
-import { Check, Moon, RefreshCw, Sun, Trash2 } from 'lucide-react'
+import { AlertCircle, Check, Moon, RefreshCw, Sun, Trash2 } from 'lucide-react'
 import { CardHead } from '../common/CardHead'
 import { Modal } from '../common/Modal'
 import { PageIntro } from '../common/PageIntro'
-import { STORAGE_KEYS } from '../../utils/storage'
+import {
+  STORAGE_KEYS,
+  SUPPORTED_CURRENCIES,
+  SupportedCurrency,
+  getSavedCurrency,
+  isValidCurrency,
+  setSavedCurrency,
+} from '../../utils/storage'
 import {
   API_BASE_URL,
   checkBackendHealth,
@@ -21,7 +28,8 @@ type SettingsPageProps = {
 export function SettingsPage({ dark, setDark, userName, setUserName, clear }: SettingsPageProps) {
   const [confirm, setConfirm] = useState(false)
   const [localName, setLocalName] = useState(userName)
-  const [saved, setSaved] = useState(false)
+  const [localCurrency, setLocalCurrency] = useState<SupportedCurrency>(getSavedCurrency)
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [diagLoading, setDiagLoading] = useState(false)
   const [diagHealth, setDiagHealth] = useState<BackendHealthResponse | null>(null)
   const [diagLatency, setDiagLatency] = useState<number | null>(null)
@@ -51,10 +59,25 @@ export function SettingsPage({ dark, setDark, userName, setUserName, clear }: Se
 
   const handleSaveProfile = () => {
     const trimmed = localName.trim() || 'Guest Applicant'
-    setUserName(trimmed)
-    localStorage.setItem(STORAGE_KEYS.USER_NAME, trimmed)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 1800)
+    if (!isValidCurrency(localCurrency)) {
+      setFeedback({ type: 'error', message: 'Please select a valid currency option.' })
+      setTimeout(() => setFeedback(null), 3000)
+      return
+    }
+
+    try {
+      setUserName(trimmed)
+      localStorage.setItem(STORAGE_KEYS.USER_NAME, trimmed)
+      const success = setSavedCurrency(localCurrency)
+      if (!success) {
+        throw new Error('Failed to persist currency')
+      }
+      setFeedback({ type: 'success', message: 'Preferences saved successfully' })
+      setTimeout(() => setFeedback(null), 2500)
+    } catch {
+      setFeedback({ type: 'error', message: 'Failed to save preferences to storage.' })
+      setTimeout(() => setFeedback(null), 3000)
+    }
   }
 
   return (
@@ -119,25 +142,84 @@ export function SettingsPage({ dark, setDark, userName, setUserName, clear }: Se
 
           <div className="field" style={{ margin: '18px 22px' }}>
             <label htmlFor="settings-currency">Default Currency</label>
-            <select id="settings-currency" disabled>
-              <option>Indian Rupee (INR - ₹)</option>
+            <select
+              id="settings-currency"
+              value={localCurrency}
+              onChange={(e) => {
+                const val = e.target.value
+                if (isValidCurrency(val)) {
+                  setLocalCurrency(val)
+                }
+              }}
+            >
+              {SUPPORTED_CURRENCIES.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
+            <small
+              style={{
+                display: 'block',
+                marginTop: '6px',
+                color: 'var(--muted)',
+                fontSize: '0.75rem',
+                lineHeight: '1.4',
+              }}
+            >
+              Portfolio models and underwriting datasets evaluate in INR. Selected currency preference is saved for profile tracking (cross-currency rate conversion is planned for future releases).
+            </small>
           </div>
 
-          <button
-            type="button"
-            className="primary"
-            style={{ marginLeft: '22px' }}
-            onClick={handleSaveProfile}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              margin: '0 22px 18px',
+              flexWrap: 'wrap',
+            }}
           >
-            {saved ? (
-              <>
-                <Check size={17} /> Saved
-              </>
-            ) : (
-              'Save preferences'
+            <button
+              type="button"
+              className="primary"
+              onClick={handleSaveProfile}
+              aria-label="Save preferences"
+            >
+              {feedback?.type === 'success' ? (
+                <>
+                  <Check size={17} /> Saved
+                </>
+              ) : (
+                'Save preferences'
+              )}
+            </button>
+
+            {feedback && (
+              <span
+                role="status"
+                aria-live="polite"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '0.85rem',
+                  fontWeight: 500,
+                  color:
+                    feedback.type === 'success'
+                      ? 'var(--green, #10b981)'
+                      : 'var(--red, #ef4444)',
+                }}
+              >
+                {feedback.type === 'success' ? (
+                  <Check size={16} />
+                ) : (
+                  <AlertCircle size={16} />
+                )}
+                {feedback.message}
+              </span>
             )}
-          </button>
+          </div>
         </div>
 
         <div className="card setting-card">

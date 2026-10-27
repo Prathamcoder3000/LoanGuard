@@ -3,12 +3,14 @@ import { calculateHouseholdIncome, parseFinancialNumber } from '../utils/finance
 
 /**
  * Configurable API Base URL pointing to the FastAPI backend.
- * Uses Vite environment variable VITE_API_BASE_URL if configured,
- * defaulting to the local development server at http://127.0.0.1:8000.
+ * Uses Vite environment variable VITE_API_BASE_URL if configured.
+ * In browser environments, defaults to empty string '' to leverage the same-origin
+ * Vite dev proxy / production reverse proxy for reliable session cookie transmission.
+ * In non-browser environments (e.g. Node test runners), defaults to http://127.0.0.1:8000.
  */
 export const API_BASE_URL =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) ||
-  'http://127.0.0.1:8000'
+  (typeof window !== 'undefined' ? '' : 'http://127.0.0.1:8000')
 
 export type BackendPredictionRequest = {
   gender: string

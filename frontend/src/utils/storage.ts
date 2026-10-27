@@ -5,7 +5,64 @@ export const STORAGE_KEYS = {
   LEGACY_APPLICATIONS: 'loanguard-applications',
   THEME: 'loanguard-theme',
   USER_NAME: 'loanguard-name',
+  CURRENCY: 'loanguard-currency',
 } as const
+
+export type SupportedCurrency = 'INR' | 'USD' | 'EUR' | 'GBP'
+
+export interface CurrencyOption {
+  code: SupportedCurrency
+  symbol: string
+  label: string
+}
+
+export const DEFAULT_CURRENCY: SupportedCurrency = 'INR'
+
+export const SUPPORTED_CURRENCIES: readonly CurrencyOption[] = [
+  { code: 'INR', symbol: '₹', label: 'Indian Rupee (INR — ₹)' },
+  { code: 'USD', symbol: '$', label: 'US Dollar (USD — $)' },
+  { code: 'EUR', symbol: '€', label: 'Euro (EUR — €)' },
+  { code: 'GBP', symbol: '£', label: 'British Pound (GBP — £)' },
+] as const
+
+/**
+ * Validates whether a value is one of the supported currency codes.
+ */
+export function isValidCurrency(val: unknown): val is SupportedCurrency {
+  return typeof val === 'string' && ['INR', 'USD', 'EUR', 'GBP'].includes(val)
+}
+
+/**
+ * Retrieves the stored currency preference.
+ * Defaults safely to INR if the stored value is missing, empty, or invalid.
+ */
+export function getSavedCurrency(): SupportedCurrency {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.CURRENCY)
+    if (isValidCurrency(saved)) {
+      return saved
+    }
+    return DEFAULT_CURRENCY
+  } catch {
+    return DEFAULT_CURRENCY
+  }
+}
+
+/**
+ * Persists the validated currency preference to browser localStorage.
+ */
+export function setSavedCurrency(currency: SupportedCurrency): boolean {
+  try {
+    if (!isValidCurrency(currency)) {
+      return false
+    }
+    localStorage.setItem(STORAGE_KEYS.CURRENCY, currency)
+    return true
+  } catch (err) {
+    console.error('LoanGuard: Failed to write currency preference to localStorage', err)
+    return false
+  }
+}
 
 /**
  * Initial illustrative sample loan applications provided exclusively for the Guest / Demo experience.

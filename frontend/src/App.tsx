@@ -150,6 +150,27 @@ function AppInner() {
   const effectiveUserName = user?.full_name || 'Arjun Sharma'
   const effectiveUserRole = user?.role ? `${user.role.charAt(0).toUpperCase() + user.role.slice(1)}` : 'Underwriter'
 
+  // If already authenticated and visiting login or register, automatically navigate to app dashboard
+  useEffect(() => {
+    if (!authLoading && isAuthenticated && (route === 'login' || route === 'register')) {
+      navigateRoute('app')
+    }
+  }, [authLoading, isAuthenticated, route])
+
+  // Prevent flashing guest/demo data while the session is resolving on refresh
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] flex flex-col items-center justify-center text-[var(--muted)]">
+        <div
+          className="w-9 h-9 border-2 border-[var(--primary)] border-t-transparent rounded-full animate-spin mb-4"
+          role="status"
+          aria-label="Restoring session"
+        />
+        <p className="text-sm font-medium tracking-wide">Restoring session...</p>
+      </div>
+    )
+  }
+
   // Render Public / Auth pages if not on '/app'
   if (route === 'landing') {
     return (

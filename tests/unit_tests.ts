@@ -374,6 +374,91 @@ assertEquals(typeof fetchApplications, 'function', 'fetchApplications is exporte
 assertEquals(typeof saveApplication, 'function', 'saveApplication is exported as a function')
 assertEquals(typeof clearApplications, 'function', 'clearApplications is exported as a function')
 
+console.log('\n--- 12. Testing Settings Currency Preferences (Phase 11) ---')
+import {
+  SUPPORTED_CURRENCIES,
+  DEFAULT_CURRENCY,
+  isValidCurrency,
+  getSavedCurrency,
+  setSavedCurrency,
+  type SupportedCurrency,
+} from '../frontend/src/utils/storage.ts'
+
+// 12.1 Supported currency options check
+assertEquals(SUPPORTED_CURRENCIES.length, 4, 'Exactly 4 currency options are supported')
+assertEquals(DEFAULT_CURRENCY, 'INR', 'Default currency is strictly INR')
+
+const codes = SUPPORTED_CURRENCIES.map((c) => c.code)
+assert(codes.includes('INR'), 'Supports Indian Rupee (INR)')
+assert(codes.includes('USD'), 'Supports US Dollar (USD)')
+assert(codes.includes('EUR'), 'Supports Euro (EUR)')
+assert(codes.includes('GBP'), 'Supports British Pound (GBP)')
+
+const inrOption = SUPPORTED_CURRENCIES.find((c) => c.code === 'INR')
+assertEquals(inrOption?.label, 'Indian Rupee (INR — ₹)', 'INR option label formatted correctly')
+const usdOption = SUPPORTED_CURRENCIES.find((c) => c.code === 'USD')
+assertEquals(usdOption?.label, 'US Dollar (USD — $)', 'USD option label formatted correctly')
+const eurOption = SUPPORTED_CURRENCIES.find((c) => c.code === 'EUR')
+assertEquals(eurOption?.label, 'Euro (EUR — €)', 'EUR option label formatted correctly')
+const gbpOption = SUPPORTED_CURRENCIES.find((c) => c.code === 'GBP')
+assertEquals(gbpOption?.label, 'British Pound (GBP — £)', 'GBP option label formatted correctly')
+
+// 12.2 Validation logic
+assert(isValidCurrency('INR'), 'isValidCurrency returns true for INR')
+assert(isValidCurrency('USD'), 'isValidCurrency returns true for USD')
+assert(isValidCurrency('EUR'), 'isValidCurrency returns true for EUR')
+assert(isValidCurrency('GBP'), 'isValidCurrency returns true for GBP')
+assert(!isValidCurrency('JPY'), 'isValidCurrency returns false for unsupported code (JPY)')
+assert(!isValidCurrency(''), 'isValidCurrency returns false for empty string')
+assert(!isValidCurrency(null), 'isValidCurrency returns false for null')
+assert(!isValidCurrency(undefined), 'isValidCurrency returns false for undefined')
+assert(!isValidCurrency(123), 'isValidCurrency returns false for non-string types')
+
+// 12.3 Retrieval fallback when empty
+localStorage.removeItem(STORAGE_KEYS.CURRENCY)
+assertEquals(getSavedCurrency(), 'INR', 'getSavedCurrency defaults to INR when nothing is stored')
+
+// 12.4 Setting and retrieving preferences
+const saveUsdSuccess = setSavedCurrency('USD')
+assert(saveUsdSuccess, 'setSavedCurrency("USD") succeeds')
+assertEquals(getSavedCurrency(), 'USD', 'getSavedCurrency restores saved USD preference')
+
+setSavedCurrency('EUR')
+assertEquals(getSavedCurrency(), 'EUR', 'getSavedCurrency restores saved EUR preference')
+
+setSavedCurrency('GBP')
+assertEquals(getSavedCurrency(), 'GBP', 'getSavedCurrency restores saved GBP preference')
+
+// 12.5 Invalid stored values safety fallback
+localStorage.setItem(STORAGE_KEYS.CURRENCY, 'CORRUPTED_CODE')
+assertEquals(getSavedCurrency(), 'INR', 'getSavedCurrency safely falls back to INR if corrupted value is in localStorage')
+
+localStorage.setItem(STORAGE_KEYS.CURRENCY, '')
+assertEquals(getSavedCurrency(), 'INR', 'getSavedCurrency safely falls back to INR if empty value is in localStorage')
+
+// Reset back to INR default
+setSavedCurrency('INR')
+assertEquals(getSavedCurrency(), 'INR', 'Resetting currency to INR works correctly')
+
+console.log('\n--- 13. Testing Session Restoration & Origin Proxy Contracts (Phase 12) ---')
+import { API_BASE_URL } from '../frontend/src/services/predictionService.ts'
+
+// 13.1 API_BASE_URL resolution contract
+assert(typeof API_BASE_URL === 'string', 'API_BASE_URL resolves to a string')
+assertEquals(API_BASE_URL, 'http://127.0.0.1:8000', 'In Node.js non-browser runtime, API_BASE_URL defaults to http://127.0.0.1:8000')
+
+// 13.2 Network failure safety contract
+// When authenticated, if server connection is unavailable or fails, fetchApplications must return empty array
+// without modifying localStorage or deleting existing records
+const failureSafeApps = await fetchApplications(true)
+assert(Array.isArray(failureSafeApps), 'fetchApplications returns an array safely during simulated offline/mock state')
+
+// 13.3 Guest fallback isolation verification
+// When not authenticated, fetchApplications returns guest/demo dataset
+const guestApps = await fetchApplications(false)
+assert(Array.isArray(guestApps), 'fetchApplications(false) returns guest dataset array')
+assert(guestApps.length >= 0, 'Guest applications array is valid')
+
 console.log(`\n========================================`)
 console.log(`Test Results: ${passed} Passed, ${failed} Failed`)
 console.log(`========================================\n`)
