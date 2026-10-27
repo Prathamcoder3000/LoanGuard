@@ -40,8 +40,17 @@ from backend.auth import (
     terminate_session,
     validate_session,
 )
-from backend.database import init_db
+from backend.database import (
+    delete_user_applications,
+    get_user_applications,
+    init_db,
+    save_user_application,
+)
 from backend.schemas import (
+    ApplicationCreateRequest,
+    ApplicationDeleteResponse,
+    ApplicationListResponse,
+    ApplicationRecord,
     AuthResponse,
     HealthResponse,
     LoanPredictionRequest,
@@ -161,8 +170,46 @@ async def generic_exception_handler(request: Request, exc: Exception):
 
 # --- Authentication Helpers & Security ---
 
+# Trusted proxies list for reverse proxy forward header evaluation
+DEFAULT_TRUSTED_PROXIES = {"127.0.0.1", "::1"}
+env_trusted = os.getenv("TRUSTED_PROXIES", "")
+TRUSTED_PROXIES = {p.strip() for p in env_trusted.split(",") if p.strip()} if env_trusted else DEFAULT_TRUSTED_PROXIES
+
+
+def is_cookie_secure(request: Request) -> bool:
+    """
+    Determines whether the Secure cookie attribute must be set:
+    - Enabled if SECURE_COOKIES environment variable is 'true' or '1'
+    - Enabled if ENVIRONMENT is 'production'
+    - Enabled if incoming direct connection scheme is HTTPS
+    - Enabled if incoming request is from a TRUSTED reverse proxy AND X-Forwarded-Proto is https
+    - Ignores arbitrary client-supplied X-Forwarded-Proto headers from untrusted hosts
+    - Defaults to False for local HTTP development.
+    """
+    if os.getenv("SECURE_COOKIES", "").strip().lower() in ("true", "1", "yes"):
+        return True
+    if os.getenv("ENVIRONMENT", "").strip().lower() == "production":
+        return True
+    if request.url.scheme == "https":
+        return True
+
+    # Only trust forwarded protocol if the immediate client is a verified reverse proxy
+    client_ip = request.client.host if request.client else None
+    if client_ip and client_ip in TRUSTED_PROXIES:
+        forwarded_proto = request.headers.get("x-forwarded-proto", "").strip().lower()
+        if forwarded_proto == "https":
+            return True
+
+    return False
+
+
 def get_session_token_from_request(request: Request) -> Optional[str]:
-    """Extracts session token from HttpOnly cookie or Authorization Bearer header."""
+    """
+    Extracts session token from request.
+    Priority 1: HttpOnly cookie (primary security mechanism for browser sessions, immune to XSS).
+    Priority 2: Authorization: Bearer <token> header (deliberate headless fallback for automated tests,
+                CLI tools, and programmatic API clients. Browser web app strictly uses cookies).
+    """
     cookie_token = request.cookies.get(COOKIE_NAME)
     if cookie_token:
         return cookie_token
@@ -209,13 +256,14 @@ def register_account(request: Request, response: Response, payload: RegisterRequ
     )
 
     # Set secure HttpOnly cookie
+    secure_flag = is_cookie_secure(request)
     response.set_cookie(
         key=COOKIE_NAME,
         value=session_id,
         max_age=SESSION_LIFETIME_DAYS * 86400,
         httponly=True,
         samesite="lax",
-        secure=False,  # Set False for local dev HTTP, True in production HTTPS
+        secure=secure_flag,
         path="/",
     )
 
@@ -264,13 +312,14 @@ def login_account(request: Request, response: Response, payload: LoginRequest) -
         user_agent=user_agent,
     )
 
+    secure_flag = is_cookie_secure(request)
     response.set_cookie(
         key=COOKIE_NAME,
         value=session_id,
         max_age=SESSION_LIFETIME_DAYS * 86400,
         httponly=True,
         samesite="lax",
-        secure=False,
+        secure=secure_flag,
         path="/",
     )
 
@@ -292,16 +341,26 @@ def login_account(request: Request, response: Response, payload: LoginRequest) -
 def logout_account(request: Request, response: Response) -> Dict[str, Any]:
     """
     Revokes the current session server-side and clears the HttpOnly cookie.
+    Validates Origin header if present to defend against cross-site CSRF logout triggers.
     """
+    origin = request.headers.get("Origin")
+    if origin and allowed_origins and origin not in allowed_origins:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-origin logout request forbidden.",
+        )
+
     token = get_session_token_from_request(request)
     if token:
         terminate_session(token)
 
+    secure_flag = is_cookie_secure(request)
     response.delete_cookie(
         key=COOKIE_NAME,
         httponly=True,
         samesite="lax",
         path="/",
+        secure=secure_flag,
     )
     return {"success": True, "message": "Signed out successfully."}
 
@@ -324,6 +383,69 @@ def get_current_user(request: Request) -> UserProfileResponse:
         full_name=user["full_name"],
         role=user["role"],
         created_at=user.get("created_at"),
+    )
+
+
+# --- Authenticated User Application History Routes ---
+
+@app.get("/api/applications", response_model=ApplicationListResponse, tags=["Applications"])
+def list_user_applications(request: Request) -> ApplicationListResponse:
+    """
+    Retrieves all loan applications owned strictly by the authenticated user.
+    Returns HTTP 401 if unauthenticated or session expired.
+    Guarantees strict account data isolation.
+    """
+    user = get_current_user_from_request(request)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required to view loan application history.",
+        )
+    apps = get_user_applications(user["id"])
+    return ApplicationListResponse(
+        success=True,
+        applications=apps,
+        total=len(apps),
+    )
+
+
+@app.post("/api/applications", response_model=Dict[str, Any], tags=["Applications"])
+def create_user_application(request: Request, payload: ApplicationCreateRequest) -> Dict[str, Any]:
+    """
+    Persists an evaluated loan application linked strictly to the authenticated user's database ID.
+    Returns HTTP 401 if unauthenticated or session expired.
+    """
+    user = get_current_user_from_request(request)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required to save loan application.",
+        )
+    saved = save_user_application(user["id"], payload.model_dump(by_alias=True))
+    return {
+        "success": True,
+        "application": saved,
+        "message": "Application saved successfully.",
+    }
+
+
+@app.delete("/api/applications", response_model=ApplicationDeleteResponse, tags=["Applications"])
+def clear_user_applications(request: Request) -> ApplicationDeleteResponse:
+    """
+    Clears all loan applications owned strictly by the authenticated user.
+    Does not affect any other user's application history or guest data.
+    """
+    user = get_current_user_from_request(request)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required to clear application history.",
+        )
+    deleted_count = delete_user_applications(user["id"])
+    return ApplicationDeleteResponse(
+        success=True,
+        deleted_count=deleted_count,
+        message=f"Cleared {deleted_count} application records.",
     )
 
 

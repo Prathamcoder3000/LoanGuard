@@ -176,3 +176,64 @@ class AuthResponse(BaseModel):
     message: str
     session_token: Optional[str] = None
 
+
+class ApplicationRecord(BaseModel):
+    """Loan application record matching the frontend Application data model."""
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    id: str
+    date: str
+    amount: float
+    income: float
+    applicantIncome: Optional[float] = None
+    coApplicantIncome: Optional[float] = None
+    outcome: str
+    risk: str
+    score: int
+    zone: str
+    education: str
+    credit: str
+    term: int
+    approvalProbability: Optional[float] = None
+    rejectionProbability: Optional[float] = None
+    modelVersion: Optional[str] = None
+    message: Optional[str] = None
+
+
+class ApplicationListResponse(BaseModel):
+    """List response for authenticated user's loan applications."""
+    success: bool
+    applications: List[ApplicationRecord]
+    total: int
+
+
+class ApplicationCreateRequest(BaseModel):
+    """Payload for saving an evaluated loan application under an authenticated user."""
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    id: Optional[str] = None
+    date: Optional[str] = None
+    amount: float
+    income: float
+    applicantIncome: Optional[float] = None
+    coApplicantIncome: Optional[float] = None
+    outcome: str
+    risk: str
+    score: int
+    zone: str
+    education: str
+    credit: str
+    term: int
+    approvalProbability: Optional[float] = None
+    rejectionProbability: Optional[float] = None
+    modelVersion: Optional[str] = None
+    message: Optional[str] = None
+
+
+class ApplicationDeleteResponse(BaseModel):
+    """Response confirming deletion of applications."""
+    success: bool
+    deleted_count: int
+    message: str
+
+

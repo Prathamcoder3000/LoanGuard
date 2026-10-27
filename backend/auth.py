@@ -13,7 +13,7 @@ import os
 import re
 import secrets
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from backend.database import (
     create_session,
@@ -23,10 +23,12 @@ from backend.database import (
     get_user_by_id,
     revoke_session,
     update_user_last_login,
+    update_user_password_hash,
 )
 
 # Configuration Constants
-PBKDF2_ITERATIONS = 100_000
+# OWASP Password Storage Cheat Sheet recommendation for PBKDF2-HMAC-SHA256: 600,000 iterations
+PBKDF2_ITERATIONS = 600_000
 SALT_SIZE_BYTES = 16
 SESSION_LIFETIME_DAYS = 7
 COOKIE_NAME = "loanguard_session"
@@ -124,6 +126,29 @@ def verify_password(password: str, stored_hash: str) -> bool:
         return False
 
 
+def needs_rehash(stored_hash: str) -> bool:
+    """
+    Returns True if the stored hash uses fewer PBKDF2 iterations than current configuration.
+    Enables zero-downtime, safe credential upgrades on user sign-in.
+    """
+    try:
+        parts = stored_hash.split("$")
+        if len(parts) == 4 and parts[0] == "pbkdf2_sha256":
+            iterations = int(parts[1])
+            return iterations < PBKDF2_ITERATIONS
+    except Exception:
+        pass
+    return True
+
+
+def hash_session_token(token: str) -> str:
+    """
+    Computes a one-way SHA-256 hex digest of a session token for secure database persistence.
+    Protects active sessions from compromise even in the event of an unauthorized database disclosure.
+    """
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 def register_user(email: str, full_name: str, password: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     """
     Registers a new user account if the email is not already registered.
@@ -158,6 +183,8 @@ def register_user(email: str, full_name: str, password: str) -> Tuple[Optional[D
 def authenticate_user(email: str, password: str, ip_address: str = "127.0.0.1") -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     """
     Authenticates a user by email and password.
+    Executes constant-time dummy verification on non-existent users to defend against user enumeration.
+    Performs transparent rehash-on-success when the user's hash uses an older work factor.
     Returns (user_dict, error_message).
     """
     if is_rate_limited(ip_address):
@@ -166,8 +193,8 @@ def authenticate_user(email: str, password: str, ip_address: str = "127.0.0.1") 
     clean_email = email.strip().lower()
     user = get_user_by_email(clean_email)
 
-    # Constant-time mitigation against user enumeration
-    dummy_hash = "pbkdf2_sha256$100000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000"
+    # Constant-time mitigation against user enumeration using configured work factor
+    dummy_hash = f"pbkdf2_sha256${PBKDF2_ITERATIONS}$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000"
     if user is None:
         verify_password(password, dummy_hash)
         record_failed_attempt(ip_address)
@@ -179,28 +206,43 @@ def authenticate_user(email: str, password: str, ip_address: str = "127.0.0.1") 
 
     clear_failed_attempts(ip_address)
     update_user_last_login(user["id"])
+
+    # Safe migration: if user hash has older work factor, rehash to current OWASP recommended standard
+    if needs_rehash(user["password_hash"]):
+        new_hash = hash_password(password)
+        update_user_password_hash(user["id"], new_hash)
+        user["password_hash"] = new_hash
+
     return user, None
 
 
 def issue_session(user_id: int, ip_address: Optional[str] = None, user_agent: Optional[str] = None) -> Tuple[str, datetime]:
-    """Generates a cryptographically random session token and persists it in SQLite."""
-    session_id = secrets.token_hex(32)  # 64 hex characters (256 bits of entropy)
+    """
+    Generates a cryptographically random session token (256 bits entropy),
+    persists its SHA-256 one-way digest in SQLite, and returns the raw token for client cookie issuance.
+    """
+    raw_token = secrets.token_hex(32)  # 64 hex characters
+    token_digest = hash_session_token(raw_token)
     expires_at = datetime.now(timezone.utc) + timedelta(days=SESSION_LIFETIME_DAYS)
     create_session(
-        session_id=session_id,
+        session_id=token_digest,
         user_id=user_id,
         expires_at=expires_at,
         ip_address=ip_address,
         user_agent=user_agent,
     )
-    return session_id, expires_at
+    return raw_token, expires_at
 
 
 def validate_session(session_id: str) -> Optional[Dict[str, Any]]:
-    """Checks session validity and returns the associated user if valid."""
+    """
+    Checks session validity by hashing the candidate token and matching against database storage.
+    Supports legacy fallback to raw token if existing prior to hashed migration.
+    """
     if not session_id or len(session_id) != 64:
         return None
-    session = get_session(session_id)
+    token_digest = hash_session_token(session_id)
+    session = get_session(session_id=token_digest, raw_token_fallback=session_id)
     if session is None:
         return None
     return {
@@ -212,7 +254,8 @@ def validate_session(session_id: str) -> Optional[Dict[str, Any]]:
 
 
 def terminate_session(session_id: str) -> bool:
-    """Revokes an active session."""
+    """Revokes an active session by token hash."""
     if not session_id:
         return False
-    return revoke_session(session_id)
+    token_digest = hash_session_token(session_id)
+    return revoke_session(session_id=token_digest, raw_token_fallback=session_id)
