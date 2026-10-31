@@ -1,4 +1,4 @@
-import type { Application, FormData, Outcome, RiskTier } from '../types'
+import type { Application, FormData, Outcome, PredictionExplanation, RiskTier } from '../types'
 import { calculateHouseholdIncome, parseFinancialNumber } from '../utils/finance'
 
 /**
@@ -36,6 +36,7 @@ export type BackendPredictionResponse = {
   score: number
   model_version: string
   message: string
+  explanation?: PredictionExplanation
 }
 
 export type BackendHealthResponse = {
@@ -201,6 +202,7 @@ export async function predictLoan(f: FormData): Promise<Omit<Application, 'id' |
     rejectionProbability: result.rejection_probability,
     modelVersion: result.model_version,
     message: result.message,
+    explanation: result.explanation,
   }
 }
 
@@ -242,6 +244,65 @@ export function evaluateDemoLoan(f: FormData): Omit<Application, 'id' | 'date'> 
 
   const outcome: Outcome = score >= 60 ? 'Approved' : 'Not approved'
   const risk: RiskTier = score >= 75 ? 'Low' : score >= 50 ? 'Moderate' : 'High'
+  const approvalProb = Math.round((score / 100) * 1000) / 1000
+
+  const demoExplanation: PredictionExplanation = {
+    base_probability: 0.682,
+    top_drivers: [
+      {
+        feature: 'Credit History',
+        value_display: `${f.credit} credit history`,
+        contribution: f.credit === 'Good' ? 0.18 : -0.32,
+        direction: f.credit === 'Good' ? 'favorable' : 'unfavorable',
+        impact_level: 'High',
+        description:
+          f.credit === 'Good'
+            ? 'Clean credit repayment history strongly reinforced approval confidence (+18.0%).'
+            : 'Prior credit repayment issues significantly reduced approval likelihood (-32.0%).',
+      },
+      {
+        feature: 'Household Income',
+        value_display: `₹${income.toLocaleString('en-IN')} / month`,
+        contribution: income >= 50000 ? 0.08 : -0.06,
+        direction: income >= 50000 ? 'favorable' : 'unfavorable',
+        impact_level: 'Moderate',
+        description:
+          income >= 50000
+            ? 'Healthy monthly household income demonstrated strong debt servicing capacity (+8.0%).'
+            : 'Household monthly income relative to living expense thresholds was constrained (-6.0%).',
+      },
+      {
+        feature: 'Loan Amount',
+        value_display: `₹${amount} Lakh`,
+        contribution: amount <= 25 ? 0.04 : -0.05,
+        direction: amount <= 25 ? 'favorable' : 'unfavorable',
+        impact_level: 'Moderate',
+        description:
+          amount <= 25
+            ? 'Requested loan amount was within conservative risk exposure limits (+4.0%).'
+            : 'Higher principal exposure required greater cash-flow coverage (-5.0%).',
+      },
+      {
+        feature: 'Property Location',
+        value_display: `${f.zone} area`,
+        contribution: f.zone === 'Semi-Urban' ? 0.03 : f.zone === 'Rural' ? -0.04 : 0.01,
+        direction: f.zone === 'Semi-Urban' ? 'favorable' : f.zone === 'Rural' ? 'unfavorable' : 'neutral',
+        impact_level: 'Low',
+        description:
+          f.zone === 'Semi-Urban'
+            ? 'Semi-Urban property location historically correlates with favorable clearance (+3.0%).'
+            : f.zone === 'Rural'
+            ? 'Rural property area is historically subject to stricter sanction standards (-4.0%).'
+            : 'Urban location aligns with standard municipal underwriting guidelines (+1.0%).',
+      },
+    ],
+    summary:
+      outcome === 'Approved'
+        ? `${f.credit === 'Good' ? 'Credit History' : 'Household Income'} was the strongest positive driver, supporting the approval decision.`
+        : `${f.credit === 'Poor' ? 'Credit History' : 'Loan Amount'} was the primary risk factor, lowering approval likelihood.`,
+    causal_disclaimer:
+      'Model explanations describe learned statistical associations in historical loan underwriting records, not direct causal impact. They show how specific factors adjusted the model\'s approval confidence relative to the baseline loan approval rate.',
+  }
 
   return {
     amount,
@@ -255,5 +316,8 @@ export function evaluateDemoLoan(f: FormData): Omit<Application, 'id' | 'date'> 
     education: f.education,
     credit: f.credit,
     term,
+    approvalProbability: approvalProb,
+    rejectionProbability: Math.round((1 - approvalProb) * 1000) / 1000,
+    explanation: demoExplanation,
   }
 }

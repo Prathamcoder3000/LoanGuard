@@ -14,6 +14,7 @@ type HistoryPageProps = {
 export function HistoryPage({ apps }: HistoryPageProps) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All')
+  const [riskFilter, setRiskFilter] = useState('All')
   const [sort, setSort] = useState<'new' | 'amount' | 'score'>('new')
   const [selected, setSelected] = useState<Application | null>(null)
   const [limit, setLimit] = useState(8)
@@ -22,6 +23,9 @@ export function HistoryPage({ apps }: HistoryPageProps) {
     return apps
       .filter((a) => {
         const matchesOutcome = filter === 'All' || a.outcome === filter
+        const matchesRisk =
+          riskFilter === 'All' ||
+          a.risk?.toLowerCase() === riskFilter.toLowerCase()
         const q = query.trim().toLowerCase()
         const matchesQuery =
           !q ||
@@ -29,7 +33,7 @@ export function HistoryPage({ apps }: HistoryPageProps) {
           (Boolean(a.zone) && a.zone.toLowerCase().includes(q)) ||
           (Boolean(a.education) && a.education.toLowerCase().includes(q)) ||
           (Boolean(a.risk) && a.risk.toLowerCase().includes(q))
-        return matchesOutcome && matchesQuery
+        return matchesOutcome && matchesRisk && matchesQuery
       })
       .sort((a, b) => {
         if (sort === 'amount') {
@@ -40,7 +44,9 @@ export function HistoryPage({ apps }: HistoryPageProps) {
         }
         return new Date(b.date).getTime() - new Date(a.date).getTime()
       })
-  }, [apps, query, filter, sort])
+  }, [apps, query, filter, riskFilter, sort])
+
+  const hasActiveFilters = Boolean(query || filter !== 'All' || riskFilter !== 'All')
 
   return (
     <>
@@ -83,6 +89,17 @@ export function HistoryPage({ apps }: HistoryPageProps) {
           </select>
 
           <select
+            value={riskFilter}
+            onChange={(e) => setRiskFilter(e.target.value)}
+            aria-label="Filter by risk tier category"
+          >
+            <option value="All">All Risk Tiers</option>
+            <option value="Low">Low Risk</option>
+            <option value="Moderate">Moderate Risk</option>
+            <option value="High">High Risk</option>
+          </select>
+
+          <select
             value={sort}
             onChange={(e) => setSort(e.target.value as 'new' | 'amount' | 'score')}
             aria-label="Sort applications"
@@ -93,9 +110,35 @@ export function HistoryPage({ apps }: HistoryPageProps) {
           </select>
         </div>
 
+        {/* Live Filter / Records Status Counter */}
+        <div className="table-status-bar">
+          <span className="table-status-text">
+            Showing <strong>{Math.min(limit, rows.length)}</strong> of <strong>{rows.length}</strong> applications
+            {rows.length !== apps.length && ` (filtered from ${apps.length} total)`}
+          </span>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              className="text-btn clear-all-filters-btn"
+              onClick={() => {
+                setQuery('')
+                setFilter('All')
+                setRiskFilter('All')
+              }}
+            >
+              Reset all filters
+            </button>
+          )}
+        </div>
+
         {rows.length ? (
           <>
-            <div className="table-scroll">
+            <div
+              className="table-scroll"
+              tabIndex={0}
+              role="region"
+              aria-label="Application history table, use arrow keys to navigate scrollable records"
+            >
               <table>
                 <thead>
                   <tr>
@@ -155,6 +198,20 @@ export function HistoryPage({ apps }: HistoryPageProps) {
                 ? 'No records match your active search or filter criteria.'
                 : 'Your completed predictions will be recorded here.'
             }
+            action={
+              hasActiveFilters ? (
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    setQuery('')
+                    setFilter('All')
+                    setRiskFilter('All')
+                  }}
+                >
+                  Clear all filters
+                </button>
+              ) : undefined
+            }
           />
         )}
       </div>
@@ -201,6 +258,24 @@ export function HistoryPage({ apps }: HistoryPageProps) {
             />
             {selected.message && (
               <SummaryItem label="Decision Note" value={selected.message} />
+            )}
+
+            {selected.explanation && (
+              <>
+                <div className="summary-group-title">Explainable AI Decision Attribution</div>
+                <SummaryItem label="Attribution Summary" value={selected.explanation.summary} />
+                <SummaryItem
+                  label="Portfolio Baseline"
+                  value={`${(selected.explanation.base_probability * 100).toFixed(1)}%`}
+                />
+                {selected.explanation.top_drivers.map((d) => (
+                  <SummaryItem
+                    key={d.feature}
+                    label={`${d.feature} (${d.direction === 'favorable' ? 'Positive' : d.direction === 'unfavorable' ? 'Negative' : 'Neutral'})`}
+                    value={`${d.contribution >= 0 ? '+' : ''}${(d.contribution * 100).toFixed(1)}% — ${d.description}`}
+                  />
+                ))}
+              </>
             )}
           </div>
         </Modal>

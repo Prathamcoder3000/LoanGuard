@@ -273,7 +273,9 @@ def evaluate_test_set(
     Calculates threshold-specific and threshold-independent metrics.
     """
     y_pred = pipeline.predict(X_test)
-    y_proba = pipeline.predict_proba(X_test)[:, 1]
+    classes_list = list(getattr(pipeline, "classes_", [0, 1]))
+    idx_approved = classes_list.index(1) if 1 in classes_list else 1
+    y_proba = pipeline.predict_proba(X_test)[:, idx_approved]
 
     acc = float(accuracy_score(y_test, y_pred))
     bal_acc = float(balanced_accuracy_score(y_test, y_pred))
@@ -367,7 +369,9 @@ def plot_roc_curves(
 
     for name, pipe in models.items():
         if hasattr(pipe, "predict_proba"):
-            y_proba = pipe.predict_proba(X_test)[:, 1]
+            classes_list = list(getattr(pipe, "classes_", [0, 1]))
+            idx_approved = classes_list.index(1) if 1 in classes_list else 1
+            y_proba = pipe.predict_proba(X_test)[:, idx_approved]
             auc_val = roc_auc_score(y_test, y_proba)
             fpr, tpr, _ = roc_curve(y_test, y_proba)
             plt.plot(fpr, tpr, lw=2, label=f"{name} (AUC = {auc_val:.3f})")
@@ -493,7 +497,9 @@ def analyze_decision_thresholds(
             )),
         ])
         fold_pipe.fit(X_dev.iloc[train_idx], y_dev.iloc[train_idx])
-        oof_probs[val_idx] = fold_pipe.predict_proba(X_dev.iloc[val_idx])[:, 1]
+        classes_list = list(getattr(fold_pipe, "classes_", [0, 1]))
+        idx_approved = classes_list.index(1) if 1 in classes_list else 1
+        oof_probs[val_idx] = fold_pipe.predict_proba(X_dev.iloc[val_idx])[:, idx_approved]
 
     thresholds = [0.30, 0.40, 0.50, 0.60, 0.70]
     records = []
@@ -533,7 +539,9 @@ def perform_fairness_audit(
     Includes small-sample caveats and explicit ethical disclaimers.
     """
     y_pred = pipeline.predict(X_test)
-    y_proba = pipeline.predict_proba(X_test)[:, 1]
+    classes_list = list(getattr(pipeline, "classes_", [0, 1]))
+    idx_approved = classes_list.index(1) if 1 in classes_list else 1
+    y_proba = pipeline.predict_proba(X_test)[:, idx_approved]
 
     test_eval_df = X_test.copy()
     test_eval_df["y_true"] = y_test.values

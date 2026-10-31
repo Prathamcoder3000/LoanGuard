@@ -4,9 +4,11 @@ import {
   AlertCircle,
   CircleGauge,
   ChevronRight,
+  Info,
   RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   UserRound,
   WalletCards,
 } from 'lucide-react'
@@ -38,6 +40,68 @@ export const INITIAL_FORM_DATA: FormData = {
   credit: '',
   zone: '',
 }
+
+export const SAMPLE_PROFILES: {
+  name: string
+  tag: string
+  description: string
+  data: FormData
+}[] = [
+  {
+    name: 'Prime Salaried Applicant',
+    tag: 'Favorable Profile',
+    description: 'Graduate, ₹75k income, Good credit footprint, Semi-Urban.',
+    data: {
+      gender: 'Male',
+      married: 'Married',
+      dependents: '1',
+      education: 'Graduate',
+      selfEmployed: 'No',
+      income: '75,000',
+      coIncome: '25,000',
+      amount: '20',
+      term: '360',
+      credit: 'Good',
+      zone: 'Semi-Urban',
+    },
+  },
+  {
+    name: 'Moderate Profile',
+    tag: 'Standard Profile',
+    description: 'Self-employed, ₹48k income, Good credit footprint, Urban.',
+    data: {
+      gender: 'Female',
+      married: 'Married',
+      dependents: '2',
+      education: 'Graduate',
+      selfEmployed: 'Yes',
+      income: '48,000',
+      coIncome: '12,000',
+      amount: '25',
+      term: '240',
+      credit: 'Good',
+      zone: 'Urban',
+    },
+  },
+  {
+    name: 'Subprime / Adverse Credit',
+    tag: 'High Risk Profile',
+    description: 'Poor credit history, high loan-to-income ratio, Rural.',
+    data: {
+      gender: 'Male',
+      married: 'Single',
+      dependents: '0',
+      education: 'Not graduate',
+      selfEmployed: 'No',
+      income: '22,000',
+      coIncome: '0',
+      amount: '38',
+      term: '360',
+      credit: 'Poor',
+      zone: 'Rural',
+    },
+  },
+]
 
 type PredictionProps = {
   onResult: (a: Application) => void
@@ -184,7 +248,62 @@ export function Prediction({ onResult }: PredictionProps) {
         text="Enter the applicant’s credentials. Required fields are marked with an asterisk."
       />
 
-      <form onSubmit={submit} className="form-layout" noValidate>
+      {/* Responsible AI & Academic Prototype Limitation Disclosure */}
+      <aside
+        className="rai-limitation-banner"
+        role="note"
+        aria-label="Responsible AI and Academic Limitations Disclosure"
+      >
+        <Info size={18} className="rai-icon" />
+        <div className="rai-text">
+          <strong>Academic Decision-Support Prototype:</strong>
+          <span>
+            {' '}This model predicts historical institutional approval patterns from an early-2010s competition dataset,
+            <strong> not actual borrower default risk, repayment likelihood, or legal creditworthiness</strong>.
+            Mandatory human underwriting oversight is required; do not use as the sole basis for real credit decisions.
+          </span>
+        </div>
+      </aside>
+
+      {/* Screen reader live region for progress announcements */}
+      <div className="sr-only" role="status" aria-live="polite">
+        {loading ? 'Evaluating loan application with machine learning inference engine...' : ''}
+      </div>
+
+      {/* Quick Sample Profiles for Instant Evaluation */}
+      <section className="sample-presets-card card" aria-label="Quick test applicant profiles">
+        <div className="sample-presets-header">
+          <div className="sample-presets-title">
+            <Sparkles size={16} />
+            <span>Sample Underwriting Profiles</span>
+          </div>
+          <span className="sample-presets-hint">Click any preset to prefill realistic test parameters</span>
+        </div>
+        <div className="sample-presets-grid">
+          {SAMPLE_PROFILES.map((sample) => (
+            <button
+              key={sample.name}
+              type="button"
+              disabled={loading}
+              className="sample-preset-btn"
+              onClick={() => {
+                setForm(sample.data)
+                setErrors({})
+                setApiError(null)
+              }}
+              title={`Load ${sample.name}`}
+            >
+              <div className="preset-btn-top">
+                <strong>{sample.name}</strong>
+                <span className="preset-tag">{sample.tag}</span>
+              </div>
+              <p>{sample.description}</p>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <form onSubmit={submit} className="form-layout" noValidate aria-busy={loading}>
         <div className="form-main">
           {Object.keys(errors).length > 0 && (
             <div className="validation-banner" role="alert">
@@ -201,39 +320,49 @@ export function Prediction({ onResult }: PredictionProps) {
             subtitle="Tell us about the primary applicant."
           >
             <Select
-              label="Gender *"
+              label="Gender"
               value={form.gender}
               onChange={(v) => set('gender', v)}
               error={errors.gender}
               options={['Male', 'Female', 'Prefer not to say']}
+              disabled={loading}
+              required
             />
             <Select
-              label="Marital status *"
+              label="Marital status"
               value={form.married}
               onChange={(v) => set('married', v)}
               error={errors.married}
               options={['Married', 'Single']}
+              disabled={loading}
+              required
             />
             <Select
-              label="Dependents *"
+              label="Dependents"
               value={form.dependents}
               onChange={(v) => set('dependents', v)}
               error={errors.dependents}
               options={['0', '1', '2', '3+']}
+              disabled={loading}
+              required
             />
             <Select
-              label="Education *"
+              label="Education"
               value={form.education}
               onChange={(v) => set('education', v)}
               error={errors.education}
               options={['Graduate', 'Not graduate']}
+              disabled={loading}
+              required
             />
             <Select
-              label="Self-employed *"
+              label="Self-employed"
               value={form.selfEmployed}
               onChange={(v) => set('selfEmployed', v)}
               error={errors.selfEmployed}
               options={['Yes', 'No']}
+              disabled={loading}
+              required
             />
           </FormSection>
 
@@ -243,7 +372,7 @@ export function Prediction({ onResult }: PredictionProps) {
             subtitle="All income fields use monthly values in Indian Rupees (INR)."
           >
             <Input
-              label="Applicant income *"
+              label="Applicant income"
               prefix="₹"
               value={form.income}
               onChange={(v) => set('income', v)}
@@ -251,6 +380,8 @@ export function Prediction({ onResult }: PredictionProps) {
               placeholder="50,000"
               min="0"
               max={FINANCIAL_BOUNDS.MAX_MONTHLY_INCOME}
+              disabled={loading}
+              required
             />
             <Input
               label="Co-applicant income"
@@ -261,9 +392,10 @@ export function Prediction({ onResult }: PredictionProps) {
               placeholder="0"
               min="0"
               max={FINANCIAL_BOUNDS.MAX_COAPPLICANT_INCOME}
+              disabled={loading}
             />
             <Input
-              label="Loan amount *"
+              label="Loan amount"
               suffix="lakh"
               value={form.amount}
               onChange={(v) => set('amount', v)}
@@ -271,14 +403,18 @@ export function Prediction({ onResult }: PredictionProps) {
               placeholder="25"
               min={FINANCIAL_BOUNDS.MIN_LOAN_AMOUNT_LAKH}
               max={FINANCIAL_BOUNDS.MAX_LOAN_AMOUNT_LAKH}
+              disabled={loading}
+              required
             />
             <Select
-              label="Loan term *"
+              label="Loan term"
               value={form.term}
               onChange={(v) => set('term', v)}
               error={errors.term}
               options={['60', '120', '180', '240', '360']}
               display={(v) => `${Number(v) / 12} years (${v} months)`}
+              disabled={loading}
+              required
             />
 
             <div className="estimate">
@@ -302,11 +438,13 @@ export function Prediction({ onResult }: PredictionProps) {
             subtitle="Choose the option that best represents the applicant."
           >
             <Segment
-              label="Credit history *"
+              label="Credit history"
               value={form.credit}
               onChange={(v) => set('credit', v)}
               options={['Good', 'Poor', 'Unknown']}
               error={errors.credit}
+              disabled={loading}
+              required
             />
             <p className="helper">
               {form.credit === 'Good'
@@ -325,16 +463,18 @@ export function Prediction({ onResult }: PredictionProps) {
             subtitle="Select the geographic area where the property is located."
           >
             <Segment
-              label="Property area *"
+              label="Property area"
               value={form.zone}
               onChange={(v) => set('zone', v)}
               options={['Urban', 'Semi-Urban', 'Rural']}
               error={errors.zone}
+              disabled={loading}
+              required
             />
           </FormSection>
         </div>
 
-        <aside className="submit-card card">
+        <aside className="submit-card card" style={{ position: 'sticky', top: '1.5rem', alignSelf: 'start' }}>
           <div className="submit-icon">
             <CircleGauge />
           </div>
@@ -369,14 +509,19 @@ export function Prediction({ onResult }: PredictionProps) {
 
           <div className="notice">
             <ShieldCheck />
-            <span>Requests are evaluated by the trained ML pipeline on the local FastAPI service.</span>
+            <span>Advisory decision-support model. Evaluates similarity to historical approved applications; requires human underwriter review.</span>
           </div>
 
-          <button type="submit" className="primary wide" disabled={loading}>
+          <button
+            type="submit"
+            className="primary wide"
+            disabled={loading}
+            aria-disabled={loading}
+          >
             {loading ? (
               <>
                 <span className="spinner" aria-hidden="true" />
-                Assessing with ML model…
+                Evaluating profile & generating decision explanations…
               </>
             ) : (
               <>
@@ -390,6 +535,7 @@ export function Prediction({ onResult }: PredictionProps) {
             className="ghost wide"
             onClick={clearForm}
             disabled={loading}
+            aria-disabled={loading}
           >
             <RotateCcw size={16} />
             Clear form

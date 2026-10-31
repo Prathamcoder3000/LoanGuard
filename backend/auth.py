@@ -38,8 +38,17 @@ EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$")
 
 # In-memory rate limiting: ip_address -> list of recent timestamp floats
 _FAILED_ATTEMPTS: Dict[str, List[float]] = defaultdict(list)
+_REGISTRATION_ATTEMPTS: Dict[str, List[float]] = defaultdict(list)
 RATE_LIMIT_WINDOW_SECONDS = 300  # 5 minutes
 MAX_FAILED_ATTEMPTS = 10
+MAX_REGISTRATION_ATTEMPTS = 10
+
+
+def _prune_expired_entries(tracker: Dict[str, List[float]], cutoff: float) -> None:
+    """Removes empty or expired IP address tracking buckets to prevent memory accumulation."""
+    expired_keys = [ip for ip, timestamps in tracker.items() if not timestamps or timestamps[-1] <= cutoff]
+    for ip in expired_keys:
+        tracker.pop(ip, None)
 
 
 def is_rate_limited(ip_address: str) -> bool:
@@ -47,8 +56,11 @@ def is_rate_limited(ip_address: str) -> bool:
     now = time.time()
     cutoff = now - RATE_LIMIT_WINDOW_SECONDS
     # Filter attempts within window
-    recent = [t for t in _FAILED_ATTEMPTS[ip_address] if t > cutoff]
-    _FAILED_ATTEMPTS[ip_address] = recent
+    recent = [t for t in _FAILED_ATTEMPTS.get(ip_address, []) if t > cutoff]
+    if recent:
+        _FAILED_ATTEMPTS[ip_address] = recent
+    else:
+        _FAILED_ATTEMPTS.pop(ip_address, None)
     return len(recent) >= MAX_FAILED_ATTEMPTS
 
 
@@ -60,8 +72,33 @@ def record_failed_attempt(ip_address: str) -> None:
 
 def clear_failed_attempts(ip_address: str) -> None:
     """Clears failed attempts upon successful login."""
-    if ip_address in _FAILED_ATTEMPTS:
-        del _FAILED_ATTEMPTS[ip_address]
+    _FAILED_ATTEMPTS.pop(ip_address, None)
+
+
+def is_registration_rate_limited(ip_address: str) -> bool:
+    """
+    Returns True if the IP address has exceeded maximum registration attempts within window.
+    Defends against registration flooding, account spam, and PBKDF2 CPU exhaustion attacks.
+    """
+    now = time.time()
+    cutoff = now - RATE_LIMIT_WINDOW_SECONDS
+    recent = [t for t in _REGISTRATION_ATTEMPTS.get(ip_address, []) if t > cutoff]
+    if recent:
+        _REGISTRATION_ATTEMPTS[ip_address] = recent
+    else:
+        _REGISTRATION_ATTEMPTS.pop(ip_address, None)
+    return len(recent) >= MAX_REGISTRATION_ATTEMPTS
+
+
+def record_registration_attempt(ip_address: str) -> None:
+    """Records a registration attempt timestamp for rate limiting."""
+    now = time.time()
+    _REGISTRATION_ATTEMPTS[ip_address].append(now)
+
+
+def clear_registration_attempts(ip_address: str) -> None:
+    """Clears registration attempts for testing or administrative resets."""
+    _REGISTRATION_ATTEMPTS.pop(ip_address, None)
 
 
 def validate_email(email: str) -> bool:

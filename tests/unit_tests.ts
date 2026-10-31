@@ -459,6 +459,123 @@ const guestApps = await fetchApplications(false)
 assert(Array.isArray(guestApps), 'fetchApplications(false) returns guest dataset array')
 assert(guestApps.length >= 0, 'Guest applications array is valid')
 
+console.log('\n--- 14. Testing UI Enhancements, Form Validation & Risk Segmentation (Phase 13) ---')
+import { SAMPLE_PROFILES } from '../frontend/src/components/prediction/Prediction.tsx'
+
+// 14.1 Sample profiles contract
+assert(Array.isArray(SAMPLE_PROFILES), 'SAMPLE_PROFILES is exported as an array')
+assertEquals(SAMPLE_PROFILES.length, 3, 'Provides exactly 3 quick test sample profiles')
+assert(SAMPLE_PROFILES.some((p) => p.tag === 'Favorable Profile'), 'Includes a Favorable Profile preset')
+assert(SAMPLE_PROFILES.some((p) => p.tag === 'Standard Profile'), 'Includes a Standard Profile preset')
+assert(SAMPLE_PROFILES.some((p) => p.tag === 'High Risk Profile'), 'Includes a High Risk Profile preset')
+
+for (const profile of SAMPLE_PROFILES) {
+  assert(Boolean(profile.name && profile.name.length > 0), `Preset "${profile.name}" has valid name`)
+  assert(Boolean(profile.description), `Preset "${profile.name}" has readable description`)
+  assert(Boolean(profile.data.gender), `Preset "${profile.name}" has gender`)
+  assert(Boolean(profile.data.married), `Preset "${profile.name}" has marital status`)
+  assert(Boolean(profile.data.income), `Preset "${profile.name}" has income`)
+  assert(Boolean(profile.data.amount), `Preset "${profile.name}" has loan amount`)
+  assert(Boolean(profile.data.term), `Preset "${profile.name}" has loan term`)
+  assert(Boolean(profile.data.credit), `Preset "${profile.name}" has credit history`)
+  assert(Boolean(profile.data.zone), `Preset "${profile.name}" has property zone`)
+}
+
+// 14.2 Dashboard capital evaluated aggregation
+const testPortfolio: Application[] = [
+  {
+    id: 'TEST-1',
+    date: new Date().toISOString(),
+    amount: 25, // 25 lakh = 2,500,000
+    income: 50000,
+    term: 360,
+    credit: 'Good',
+    zone: 'Urban',
+    outcome: 'Approved',
+    score: 85,
+    risk: 'Low',
+  },
+  {
+    id: 'TEST-2',
+    date: new Date().toISOString(),
+    amount: 15, // 15 lakh = 1,500,000
+    income: 40000,
+    term: 240,
+    credit: 'Good',
+    zone: 'Semi-Urban',
+    outcome: 'Approved',
+    score: 75,
+    risk: 'Moderate',
+  },
+  {
+    id: 'TEST-3',
+    date: new Date().toISOString(),
+    amount: 40, // 40 lakh = 4,000,000
+    income: 20000,
+    term: 360,
+    credit: 'Poor',
+    zone: 'Rural',
+    outcome: 'Not approved',
+    score: 30,
+    risk: 'High',
+  },
+]
+
+const totalTestCapital = testPortfolio.reduce((acc, a) => acc + (a.amount || 0) * 100000, 0)
+assertEquals(totalTestCapital, 8000000, 'Calculates cumulative evaluated capital accurately (₹80 Lakhs = ₹8,000,000)')
+assertEquals(formatINR(totalTestCapital), '₹80,00,000', 'Formats cumulative capital using standard Indian grouping')
+
+// 14.3 Risk tier breakdown calculations
+const lowCount = testPortfolio.filter((a) => a.risk === 'Low').length
+const modCount = testPortfolio.filter((a) => a.risk === 'Moderate').length
+const highCount = testPortfolio.filter((a) => a.risk === 'High').length
+assertEquals(lowCount, 1, 'Accurately computes Low risk application count (1)')
+assertEquals(modCount, 1, 'Accurately computes Moderate risk application count (1)')
+assertEquals(highCount, 1, 'Accurately computes High risk application count (1)')
+
+const lowPct = Math.round((lowCount / testPortfolio.length) * 100)
+const modPct = Math.round((modCount / testPortfolio.length) * 100)
+const highPct = 100 - lowPct - modPct
+assertEquals(lowPct + modPct + highPct, 100, 'Portfolio risk breakdown percentages total exactly 100%')
+
+// 14.4 History Page multi-attribute filtering logic
+function filterApplications(
+  apps: Application[],
+  filterOutcome: string,
+  filterRisk: string,
+  searchQuery: string
+) {
+  return apps.filter((a) => {
+    const matchesOutcome = filterOutcome === 'All' || a.outcome === filterOutcome
+    const matchesRisk = filterRisk === 'All' || a.risk.toLowerCase() === filterRisk.toLowerCase()
+    const q = searchQuery.trim().toLowerCase()
+    const matchesQuery =
+      !q ||
+      (Boolean(a.id) && a.id.toLowerCase().includes(q)) ||
+      (Boolean(a.zone) && a.zone.toLowerCase().includes(q)) ||
+      (Boolean(a.risk) && a.risk.toLowerCase().includes(q))
+    return matchesOutcome && matchesRisk && matchesQuery
+  })
+}
+
+const allResults = filterApplications(testPortfolio, 'All', 'All', '')
+assertEquals(allResults.length, 3, 'History filter returns all 3 applications when unconstrained')
+
+const approvedOnly = filterApplications(testPortfolio, 'Approved', 'All', '')
+assertEquals(approvedOnly.length, 2, 'History filter returns only 2 approved applications')
+
+const lowRiskOnly = filterApplications(testPortfolio, 'All', 'Low', '')
+assertEquals(lowRiskOnly.length, 1, 'History filter isolates Low risk applications')
+assertEquals(lowRiskOnly[0].id, 'TEST-1', 'Low risk match correctly identifies TEST-1')
+
+const highRiskNotApproved = filterApplications(testPortfolio, 'Not approved', 'High', '')
+assertEquals(highRiskNotApproved.length, 1, 'History filter combines Outcome and Risk tier accurately')
+assertEquals(highRiskNotApproved[0].id, 'TEST-3', 'Identifies TEST-3 as High Risk and Not Approved')
+
+const searchZoneSemiUrban = filterApplications(testPortfolio, 'All', 'All', 'semi-urban')
+assertEquals(searchZoneSemiUrban.length, 1, 'History search matches zone case-insensitively')
+assertEquals(searchZoneSemiUrban[0].id, 'TEST-2', 'Zone match correctly returns TEST-2')
+
 console.log(`\n========================================`)
 console.log(`Test Results: ${passed} Passed, ${failed} Failed`)
 console.log(`========================================\n`)

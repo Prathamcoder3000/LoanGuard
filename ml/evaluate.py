@@ -78,7 +78,13 @@ def evaluate_pipeline_on_data(
 ) -> Dict[str, Any]:
     """Computes comprehensive classification metrics on an evaluation dataset."""
     y_pred = pipeline.predict(X_test)
-    y_proba = pipeline.predict_proba(X_test)[:, 1] if hasattr(pipeline, "predict_proba") else None
+    
+    y_proba = None
+    if hasattr(pipeline, "predict_proba"):
+        probs = pipeline.predict_proba(X_test)
+        classes_list = list(getattr(pipeline, "classes_", [0, 1]))
+        idx_approved = classes_list.index(1) if 1 in classes_list else 1
+        y_proba = probs[:, idx_approved]
 
     acc = float(accuracy_score(y_test, y_pred))
     bal_acc = float(balanced_accuracy_score(y_test, y_pred))
@@ -106,13 +112,18 @@ def predict_single_applicant(
     """
     Takes a raw frontend form payload, applies contract transformations,
     and returns a clean inference response dictionary with outcome and probabilities.
+    Dynamically maps class indices for robust positive-class alignment.
     """
     mapped_df = map_frontend_to_model_input(frontend_payload)
     pred_class = int(pipeline.predict(mapped_df)[0])
     probabilities = pipeline.predict_proba(mapped_df)[0]
 
-    prob_rejection = float(probabilities[0])
-    prob_approval = float(probabilities[1])
+    classes_list = list(getattr(pipeline, "classes_", [0, 1]))
+    idx_approved = classes_list.index(1) if 1 in classes_list else 1
+    idx_rejected = classes_list.index(0) if 0 in classes_list else 0
+
+    prob_approval = float(probabilities[idx_approved])
+    prob_rejection = float(probabilities[idx_rejected])
 
     # Assign risk tier based on approval probability
     if prob_approval >= 0.70:

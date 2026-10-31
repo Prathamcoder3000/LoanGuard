@@ -35,12 +35,17 @@ from backend.auth import (
     COOKIE_NAME,
     SESSION_LIFETIME_DAYS,
     authenticate_user,
+    clear_failed_attempts,
+    clear_registration_attempts,
+    is_registration_rate_limited,
     issue_session,
+    record_registration_attempt,
     register_user,
     terminate_session,
     validate_session,
 )
 from backend.database import (
+    delete_expired_sessions,
     delete_user_applications,
     get_user_applications,
     init_db,
@@ -64,6 +69,10 @@ from ml.preprocessing import (
     ALL_FEATURE_COLUMNS,
     map_frontend_to_model_input,
 )
+from ml.explain import (
+    create_tree_explainer,
+    explain_prediction,
+)
 
 MODEL_FILE_PATH = PROJECT_ROOT / "models" / "loan_approval_model.joblib"
 METADATA_FILE_PATH = PROJECT_ROOT / "models" / "model_metadata.json"
@@ -74,15 +83,22 @@ async def lifespan(app: FastAPI):
     """
     Application lifespan context manager:
     Loads the trained scikit-learn pipeline and operational metadata once on startup.
+    Prunes expired sessions to maintain database hygiene.
     """
     app.state.pipeline = None
     app.state.metadata = {}
+    app.state.explainer = None
 
     # 1. Load trained model pipeline
     if MODEL_FILE_PATH.exists():
         try:
             app.state.pipeline = joblib.load(MODEL_FILE_PATH)
             print(f"[LoanGuard API] Successfully loaded model artifact from {MODEL_FILE_PATH}")
+            try:
+                app.state.explainer = create_tree_explainer(app.state.pipeline)
+                print("[LoanGuard API] Initialized TreeSHAP explanation engine.")
+            except Exception as expl_init_err:
+                print(f"[LoanGuard API WARNING] TreeExplainer initialization warning: {expl_init_err}")
         except Exception as e:
             print(f"[LoanGuard API ERROR] Failed to load model artifact: {e}")
     else:
@@ -97,10 +113,11 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             print(f"[LoanGuard API WARNING] Failed to parse metadata file: {e}")
 
-    # 3. Initialize authentication database
+    # 3. Initialize authentication database and prune expired sessions
     try:
         init_db()
-        print("[LoanGuard API] Authentication database initialized successfully.")
+        pruned = delete_expired_sessions()
+        print(f"[LoanGuard API] Authentication database initialized successfully. Pruned {pruned} expired sessions.")
     except Exception as e:
         print(f"[LoanGuard API ERROR] Failed to initialize authentication database: {e}")
 
@@ -109,6 +126,7 @@ async def lifespan(app: FastAPI):
     # Teardown logic
     app.state.pipeline = None
     app.state.metadata = {}
+    app.state.explainer = None
 
 
 app = FastAPI(
@@ -128,7 +146,12 @@ default_origins = [
     "http://127.0.0.1:3000",
 ]
 env_origins = os.getenv("ALLOWED_ORIGINS", "")
-allowed_origins = [o.strip() for o in env_origins.split(",") if o.strip()] if env_origins else default_origins
+raw_origins = [o.strip() for o in env_origins.split(",") if o.strip()] if env_origins else default_origins
+
+# Defense-in-depth: Never permit wildcard '*' when allow_credentials=True (CORS security standard)
+allowed_origins = [o for o in raw_origins if o != "*"]
+if not allowed_origins:
+    allowed_origins = default_origins
 
 app.add_middleware(
     CORSMiddleware,
@@ -137,6 +160,19 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """
+    Appends standard defensive HTTP response headers to defend against MIME confusion,
+    clickjacking, and referrer leakage across all endpoints.
+    """
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 
 @app.exception_handler(RequestValidationError)
@@ -174,6 +210,37 @@ async def generic_exception_handler(request: Request, exc: Exception):
 DEFAULT_TRUSTED_PROXIES = {"127.0.0.1", "::1"}
 env_trusted = os.getenv("TRUSTED_PROXIES", "")
 TRUSTED_PROXIES = {p.strip() for p in env_trusted.split(",") if p.strip()} if env_trusted else DEFAULT_TRUSTED_PROXIES
+
+
+def get_client_ip(request: Request) -> str:
+    """
+    Extracts the verified client IP address:
+    - If the direct peer IP is in TRUSTED_PROXIES, inspects X-Forwarded-For (leftmost client IP).
+    - Otherwise, returns direct peer IP (request.client.host) to prevent header spoofing.
+    - Falls back to 127.0.0.1 if client is unavailable (e.g. direct test scopes).
+    """
+    direct_ip = request.client.host if request.client else "127.0.0.1"
+    if direct_ip in TRUSTED_PROXIES:
+        forwarded_for = request.headers.get("x-forwarded-for")
+        if forwarded_for:
+            candidate = forwarded_for.split(",")[0].strip()
+            if candidate:
+                return candidate
+    return direct_ip
+
+
+def verify_csrf_origin(request: Request) -> None:
+    """
+    Validates Origin header against allowed_origins for state-modifying requests.
+    Defends against cross-site request forgery (CSRF) across cookie-authenticated endpoints.
+    Allows same-origin and requests without Origin (e.g. non-browser API clients, curl, tests).
+    """
+    origin = request.headers.get("Origin")
+    if origin and allowed_origins and origin not in allowed_origins:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-origin request forbidden.",
+        )
 
 
 def is_cookie_secure(request: Request) -> bool:
@@ -234,7 +301,17 @@ def register_account(request: Request, response: Response, payload: RegisterRequ
     """
     Registers a new underwriter account and issues an authenticated session.
     Sets secure HttpOnly session cookie and returns sanitized user profile.
+    Enforces IP-based rate limiting to prevent account creation spam and PBKDF2 CPU exhaustion.
     """
+    client_ip = get_client_ip(request)
+    if is_registration_rate_limited(client_ip):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many registration attempts. Please wait 5 minutes before trying again.",
+        )
+
+    record_registration_attempt(client_ip)
+
     user, err = register_user(
         email=payload.email,
         full_name=payload.full_name,
@@ -247,7 +324,6 @@ def register_account(request: Request, response: Response, payload: RegisterRequ
         )
 
     # Issue session
-    client_ip = request.client.host if request.client else "127.0.0.1"
     user_agent = request.headers.get("User-Agent")
     session_id, expires_at = issue_session(
         user_id=user["id"],
@@ -287,7 +363,7 @@ def login_account(request: Request, response: Response, payload: LoginRequest) -
     Verifies user credentials, handles rate limiting, and establishes an authenticated session.
     Sets secure HttpOnly session cookie.
     """
-    client_ip = request.client.host if request.client else "127.0.0.1"
+    client_ip = get_client_ip(request)
     user, err = authenticate_user(
         email=payload.email,
         password=payload.password,
@@ -343,12 +419,7 @@ def logout_account(request: Request, response: Response) -> Dict[str, Any]:
     Revokes the current session server-side and clears the HttpOnly cookie.
     Validates Origin header if present to defend against cross-site CSRF logout triggers.
     """
-    origin = request.headers.get("Origin")
-    if origin and allowed_origins and origin not in allowed_origins:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Cross-origin logout request forbidden.",
-        )
+    verify_csrf_origin(request)
 
     token = get_session_token_from_request(request)
     if token:
@@ -414,7 +485,9 @@ def create_user_application(request: Request, payload: ApplicationCreateRequest)
     """
     Persists an evaluated loan application linked strictly to the authenticated user's database ID.
     Returns HTTP 401 if unauthenticated or session expired.
+    Validates Origin header against allowed_origins for CSRF mitigation.
     """
+    verify_csrf_origin(request)
     user = get_current_user_from_request(request)
     if not user:
         raise HTTPException(
@@ -434,7 +507,9 @@ def clear_user_applications(request: Request) -> ApplicationDeleteResponse:
     """
     Clears all loan applications owned strictly by the authenticated user.
     Does not affect any other user's application history or guest data.
+    Validates Origin header against allowed_origins for CSRF mitigation.
     """
+    verify_csrf_origin(request)
     user = get_current_user_from_request(request)
     if not user:
         raise HTTPException(
@@ -458,8 +533,9 @@ def get_health(request: Request) -> HealthResponse:
     Liveness and readiness health check endpoint.
     Reports whether the ML pipeline is loaded and ready for inference.
     """
-    model_loaded = request.app.state.pipeline is not None
-    version = request.app.state.metadata.get("model_version", "1.0.0") if model_loaded else None
+    model_loaded = getattr(request.app.state, "pipeline", None) is not None
+    metadata = getattr(request.app.state, "metadata", {})
+    version = metadata.get("model_version", "1.0.0") if model_loaded else None
     current_time = datetime.now(timezone.utc).isoformat()
 
     return HealthResponse(
@@ -476,13 +552,13 @@ def get_model_info(request: Request) -> ModelInfoResponse:
     """
     Returns public metadata and verified performance benchmarks for the loaded model artifact.
     """
-    if request.app.state.pipeline is None:
+    if getattr(request.app.state, "pipeline", None) is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Machine learning model pipeline is not loaded.",
         )
 
-    meta = request.app.state.metadata
+    meta = getattr(request.app.state, "metadata", {})
     test_metrics = meta.get("held_out_test_metrics", {})
     summary_metrics = {
         "test_accuracy": test_metrics.get("accuracy", 0.8537),
@@ -593,6 +669,20 @@ def predict_loan(request: Request, payload: LoanPredictionRequest) -> LoanPredic
                 f"Assessed rejection likelihood is {prob_rejection*100:.1f}% ({indicator_label})."
             )
 
+        # Generate Explainable AI prediction attribution
+        explanation_payload = None
+        try:
+            explanation_payload = explain_prediction(
+                pipeline=pipeline,
+                mapped_df=mapped_df,
+                raw_inputs=form_dict,
+                explainer=getattr(request.app.state, "explainer", None),
+                approved=approved,
+                top_k=4,
+            )
+        except Exception as expl_err:
+            print(f"[LoanGuard API WARNING] Local explanation generation error: {expl_err}")
+
         return LoanPredictionResponse(
             outcome=outcome,
             approved=approved,
@@ -602,10 +692,12 @@ def predict_loan(request: Request, payload: LoanPredictionRequest) -> LoanPredic
             score=score,
             model_version=model_version,
             message=message,
+            explanation=explanation_payload,
         )
 
     except Exception as e:
+        print(f"[LoanGuard API ERROR] Prediction processing error: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Inference processing error: {str(e)}",
+            detail="An unexpected error occurred during prediction processing.",
         )

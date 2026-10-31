@@ -1258,6 +1258,186 @@ h1 {
   margin-top: 20px;
 }
 
+/* Explainable AI (XAI) Components */
+.xai-summary-banner {
+  margin: 16px 18px 12px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius-sm);
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.xai-summary-banner svg {
+  color: var(--primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.xai-waterfall-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 18px 12px;
+  font-size: 11px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.xai-drivers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+}
+
+.xai-driver-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s ease;
+}
+
+.xai-driver-item.favorable {
+  border-left: 3px solid var(--approved);
+}
+
+.xai-driver-item.unfavorable {
+  border-left: 3px solid var(--declined);
+}
+
+.xai-driver-item.neutral {
+  border-left: 3px solid var(--line);
+}
+
+.xai-driver-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.xai-driver-icon.favorable {
+  background: var(--approved-bg);
+  color: var(--approved);
+}
+
+.xai-driver-icon.unfavorable {
+  background: var(--declined-bg);
+  color: var(--declined);
+}
+
+.xai-driver-icon.neutral {
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.xai-driver-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.xai-driver-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.xai-driver-title {
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xai-driver-value {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.xai-driver-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xai-delta-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.xai-delta-badge.favorable {
+  background: var(--approved-bg);
+  color: var(--approved);
+  border: 1px solid var(--approved-border);
+}
+
+.xai-delta-badge.unfavorable {
+  background: var(--declined-bg);
+  color: var(--declined);
+  border: 1px solid var(--declined-border);
+}
+
+.xai-delta-badge.neutral {
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.xai-impact-tag {
+  font-size: 10px;
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.xai-driver-desc {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+.xai-disclaimer-card {
+  margin: 6px 18px 16px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.xai-disclaimer-card svg {
+  color: var(--muted);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
 /* History & Tables */
 .table-card {
   overflow: hidden;
@@ -1783,5 +1963,408 @@ tbody tr:hover {
   .recent-row > .badge {
     grid-column: 3;
     justify-self: end;
+  }
+}
+
+/* Responsible AI Limitation Disclosure Banner */
+.rai-limitation-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  color: var(--text);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+:root.dark .rai-limitation-banner {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(96, 165, 250, 0.25);
+  color: var(--text-secondary);
+}
+
+.rai-limitation-banner .rai-icon {
+  color: var(--focus);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.rai-limitation-banner strong {
+  color: var(--text);
+}
+
+/* Quick Sample Underwriting Profiles */
+.sample-presets-card {
+  margin-bottom: 24px;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.sample-presets-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sample-presets-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  color: var(--text);
+}
+
+.sample-presets-title svg {
+  color: var(--focus);
+}
+
+.sample-presets-hint {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.sample-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.sample-preset-btn {
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  transition: all 0.15s ease-in-out;
+  cursor: pointer;
+}
+
+.sample-preset-btn:hover:not(:disabled) {
+  border-color: var(--focus);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transform: translateY(-1px);
+}
+
+.sample-preset-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.preset-btn-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.preset-btn-top strong {
+  font-size: 0.875rem;
+  color: var(--text);
+}
+
+.preset-tag {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--surface-3);
+  color: var(--text-secondary);
+}
+
+.sample-preset-btn p {
+  font-size: 0.78125rem;
+  color: var(--muted);
+  line-height: 1.35;
+  margin: 0;
+}
+
+/* Dashboard: Risk Tier Distribution */
+.risk-dist-card {
+  margin-bottom: 24px;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.risk-dist-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.risk-dist-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--text);
+  display: block;
+}
+
+.risk-dist-subtitle {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.risk-dist-total-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  border: 1px solid var(--line);
+}
+
+.risk-dist-bar-track {
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-2);
+  display: flex;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+}
+
+.risk-bar-segment {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.risk-bar-segment.low {
+  background: #10b981;
+}
+
+.risk-bar-segment.moderate {
+  background: #f59e0b;
+}
+
+.risk-bar-segment.high {
+  background: #ef4444;
+}
+
+.risk-dist-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.legend-dot.dot-green {
+  background: #10b981;
+}
+
+.legend-dot.dot-amber {
+  background: #f59e0b;
+}
+
+.legend-dot.dot-red {
+  background: #ef4444;
+}
+
+/* Clickable Recent Evaluation Rows */
+.recent-row.clickable-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.recent-row.clickable-row:hover {
+  background: var(--surface-2);
+}
+
+.recent-row.clickable-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Result: 3-Pillar Assessment Metrics */
+.result-pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  width: 100%;
+  max-width: 640px;
+  margin: 18px 0 16px;
+}
+
+.result-pillar-card {
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:root.dark .result-pillar-card {
+  background: rgba(0, 0, 0, 0.25);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.pillar-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.pillar-val {
+  font-size: 1.0625rem;
+  font-weight: 800;
+  color: var(--text);
+  font-family: 'Manrope', sans-serif;
+}
+
+.pillar-val.text-green {
+  color: var(--approved);
+}
+
+.pillar-val.text-red {
+  color: var(--declined);
+}
+
+.pillar-sub {
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .result-pillars-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+/* XAI Driver Relative Attribution Bar */
+.xai-driver-meter-track {
+  height: 4px;
+  width: 100%;
+  background: var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+  margin: 6px 0 8px;
+}
+
+.xai-driver-meter-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+.xai-driver-meter-fill.favorable {
+  background: var(--approved);
+}
+
+.xai-driver-meter-fill.unfavorable {
+  background: var(--declined);
+}
+
+.xai-driver-meter-fill.neutral {
+  background: var(--muted);
+}
+
+/* History Table Status Bar */
+.table-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.8125rem;
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
+.table-status-bar strong {
+  color: var(--text);
+}
+
+.clear-all-filters-btn {
+  font-size: 0.78125rem;
+  color: var(--focus);
+  cursor: pointer;
+  text-decoration: underline;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+/* Print optimization for PDF and Underwriting Assessment reports */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .skip-link,
+  .sidebar,
+  .topbar,
+  .result-actions,
+  footer,
+  button,
+  .sample-presets-card {
+    display: none !important;
+  }
+
+  .app-shell {
+    display: block !important;
+  }
+
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .content {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .result-wrap {
+    box-shadow: none !important;
+    border: 1px solid #ccc !important;
+  }
+
+  .card {
+    box-shadow: none !important;
+    border: 1px solid #ddd !important;
+    break-inside: avoid;
   }
 }

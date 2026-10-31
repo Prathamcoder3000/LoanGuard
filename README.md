@@ -515,12 +515,38 @@ python scripts/verify_e2e_scenarios.py
 
 ## ⚖️ Responsible AI & Ethical Disclosures
 
-1. **Decision-Support Scope**: LoanGuard is developed as an academic machine learning prototype. Underwriting recommendations reflect historical statistical correlations in the training dataset and **do not constitute a binding legal credit decision, financial advice, or an official credit score**.
-2. **Probability Semantics**:
-   - `Approval Probability` represents statistical consistency with historical institutional approvals.
-   - It is **not borrower default risk or probability of delinquency**.
-3. **Credit History Reliance**: Consistent with retail credit dynamics, `Credit_History` is the dominant feature in the dataset. Applications with missing or poor credit history will receive conservative scoring.
-4. **Transparent Governance**: The Model Insights and Diagnostics interfaces expose actual offline evaluation metrics, training dataset characteristics, and server telemetry without simulated values.
+### 1. Academic Prototype & Non-Commercial Scope
+LoanGuard is strictly an **academic machine learning prototype** designed for educational demonstrations of leak-free pipelines, ensemble modeling, and explainable AI (TreeSHAP). It is **not a validated commercial lending system** and **must not be used as an autonomous underwriting arbiter or for real-world credit origination**.
+
+### 2. Dataset Provenance & Known Limitations
+- **Source & Age:** Trained on the Analytics Vidhya / Kaggle "Loan Prediction Practice Problem" dataset (`train_u6lujuX_CVtuZ9i.csv`, 614 rows × 13 columns, ~2014 vintage).
+- **Macroeconomic Invalidation:** Salary standards (median monthly income ₹3,812) reflect historical nominal wages in early 2010s India and cannot represent modern cost of living or inflation.
+- **Simplified Credit Footprint:** Features a binary credit indicator (`Credit_History`: 1.0 or 0.0) rather than continuous credit bureau scores (e.g., CIBIL/Experian 300–900).
+- **Target Semantics:** The target `Loan_Status` records historical **human underwriter approval decisions**, NOT post-disbursement default, delinquency, or repayment rates.
+
+### 3. Crucial Probability & Semantic Distinctions
+- **Approval Probability ($P(\text{Approved} \mid X)$):** Statistical likelihood that an applicant's credentials match historical institutional approval criteria. *(What this model outputs)*.
+- **Default Probability ($P(\text{Default} \mid X)$):** The likelihood that a disbursed loan experiences delinquency or default. *(The dataset contains ZERO post-disbursement repayment data)*.
+- **Repayment Probability ($1 - P(\text{Default})$):** The likelihood of timely, complete loan repayment.
+- **Creditworthiness:** A holistic financial capacity and willingness to repay. A high approval score indicates consistency with past approvals, NOT guaranteed creditworthiness.
+
+### 4. Asymmetric Costs of Classification Errors
+- **False Positive (False Approval — 17 instances in test set):** Over-extends credit to high-risk applicants, creating borrower over-indebtedness, potential default, credit destruction, and institutional capital losses.
+- **False Negative (False Rejection — 1 instance in test set):** Denies financing to creditworthy borrowers, creating economic exclusion, pushing borrowers to predatory informal lenders, and forfeiting institutional interest revenue.
+
+### 5. Responsible Fairness Assessment & Feasibility
+- **Small-Sample Feasibility:** In the held-out test split ($N=123$), there are only 25 female applicants and 11 rejected female applicants. A single prediction change alters subgroup false positive rates by $\approx 9.1\%$.
+- **No Single-Metric Absolution:** The model **cannot be declared "fair"** simply because disparate impact or equal opportunity metrics look acceptable. Different mathematical definitions of fairness (demographic parity vs equalized odds vs calibration) are inherently mutually incompatible when base rates differ (Kleinberg's Impossibility Theorem).
+- **Refusal to Infer Sensitive Attributes:** LoanGuard strictly does not infer race, caste, religion, or sexual orientation from names or proxies.
+
+### 6. Association vs. Causation in Explanations
+- **Global Feature Importance:** Tree Gini MDI reveals overall splitting reliance (`Credit_History`: 51.7%, `ApplicantIncome`: 13.4%, `LoanAmount`: 10.8%).
+- **Local Prediction Explanations:** TreeSHAP attributions show how specific attributes shifted probability relative to the baseline.
+- **Causality Warning:** SHAP values represent statistical associations within historical records; they **do not imply causal interventions**. Changing an attribute on an application does not causally alter creditworthiness.
+
+### 7. Prohibited Uses & Mandatory Human Oversight
+- ❌ **Prohibited:** Autonomous credit disbursement/denial, commercial credit scoring, automated adverse action generation.
+- ✅ **Mandatory Protocol:** Human-in-the-Loop (HITL). Certified human loan officers retain sole legal authority for any lending decision.
 
 ---
 

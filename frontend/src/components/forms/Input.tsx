@@ -11,6 +11,8 @@ type InputProps = {
   min?: number | string
   max?: number | string
   step?: number | string
+  disabled?: boolean
+  required?: boolean
 }
 
 export function Input({
@@ -24,13 +26,18 @@ export function Input({
   min = '0',
   max,
   step,
+  disabled,
+  required,
 }: InputProps) {
   const inputId = useId()
   const errorId = `${inputId}-error`
 
   return (
     <div className={`field ${error ? 'has-error' : ''}`}>
-      <label htmlFor={inputId}>{label}</label>
+      <label htmlFor={inputId}>
+        {label}
+        {required && <span aria-hidden="true"> *</span>}
+      </label>
       <div className="input-affix">
         {prefix && <b>{prefix}</b>}
         <input
@@ -41,7 +48,10 @@ export function Input({
           step={step}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onWheel={(e) => (e.target as HTMLElement).blur()}
           placeholder={placeholder}
+          disabled={disabled}
+          aria-required={required}
           aria-invalid={!!error}
           aria-describedby={error ? errorId : undefined}
         />

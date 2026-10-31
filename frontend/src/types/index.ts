@@ -6,6 +6,23 @@ export type Outcome = 'Approved' | 'Not approved'
 
 export type RiskTier = 'Low' | 'Moderate' | 'High'
 
+export type FeatureContribution = {
+  feature: string
+  feature_key?: string
+  value_display: string
+  contribution: number
+  direction: 'favorable' | 'unfavorable' | 'neutral'
+  impact_level: 'High' | 'Moderate' | 'Low'
+  description: string
+}
+
+export type PredictionExplanation = {
+  base_probability: number
+  top_drivers: FeatureContribution[]
+  summary: string
+  causal_disclaimer: string
+}
+
 export type Application = {
   id: string
   date: string
@@ -24,6 +41,7 @@ export type Application = {
   rejectionProbability?: number
   modelVersion?: string
   message?: string
+  explanation?: PredictionExplanation
 }
 
 export type FormData = {

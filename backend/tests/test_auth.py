@@ -44,9 +44,11 @@ class TestAuthentication(unittest.TestCase):
     def setUp(self):
         init_db()
         self.client = TestClient(app)
-        from backend.auth import clear_failed_attempts
+        from backend.auth import clear_failed_attempts, clear_registration_attempts
         clear_failed_attempts("testclient")
         clear_failed_attempts("127.0.0.1")
+        clear_registration_attempts("testclient")
+        clear_registration_attempts("127.0.0.1")
 
     def test_password_hashing_and_verification(self):
         """Verify PBKDF2-HMAC-SHA256 password hashing at 600k iterations and constant-time verification."""
@@ -354,6 +356,115 @@ class TestAuthentication(unittest.TestCase):
             self.assertTrue(is_cookie_secure(req_untrusted))
         finally:
             del os.environ["SECURE_COOKIES"]
+
+    def test_registration_rate_limiting(self):
+        """Verify that excessive registration attempts from an IP trigger HTTP 429 rate limit."""
+        from backend.auth import clear_registration_attempts
+        clear_registration_attempts("testclient")
+
+        try:
+            reg_payload = {
+                "email": f"ratelimit_reg_{uuid.uuid4().hex[:8]}@bank.com",
+                "full_name": "Target Underwriter",
+                "password": "SecureFintechPass123!",
+            }
+            # 1st attempt succeeds with 200
+            r1 = self.client.post("/api/auth/register", json=reg_payload)
+            self.assertEqual(r1.status_code, 200)
+
+            # Next 9 attempts fail with 400 (duplicate email)
+            for _ in range(9):
+                resp = self.client.post("/api/auth/register", json=reg_payload)
+                self.assertEqual(resp.status_code, 400)
+
+            # 11th registration attempt must be locked out with HTTP 429
+            locked_resp = self.client.post(
+                "/api/auth/register",
+                json={"email": f"locked_reg_{uuid.uuid4().hex[:8]}@bank.com", "full_name": "Locked User", "password": "ValidPassword123!"},
+            )
+            self.assertEqual(locked_resp.status_code, 429)
+            self.assertIn("Too many registration attempts", locked_resp.json()["detail"])
+        finally:
+            clear_registration_attempts("testclient")
+
+    def test_security_headers_present(self):
+        """Verify that standard defensive HTTP headers are attached to API responses."""
+        resp = self.client.get("/health")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(resp.headers.get("X-Frame-Options"), "DENY")
+        self.assertEqual(resp.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin")
+
+    def test_cross_origin_application_modification_csrf_forbidden(self):
+        """Verify that cross-origin POST and DELETE on /api/applications are rejected with HTTP 403."""
+        # 1. Register a valid user
+        email = f"csrf_app_{uuid.uuid4().hex[:8]}@bank.com"
+        reg = self.client.post(
+            "/api/auth/register",
+            json={"email": email, "full_name": "CSRF App Target", "password": "SecurePassword123!"},
+        )
+        self.assertEqual(reg.status_code, 200)
+        token = reg.json()["session_token"]
+
+        # 2. Cross-origin POST attempt with malicious Origin header
+        post_csrf = self.client.post(
+            "/api/applications",
+            json={
+                "amount": 20.0,
+                "income": 60000,
+                "outcome": "Approved",
+                "risk": "Low",
+                "score": 80,
+                "zone": "Urban",
+                "education": "Graduate",
+                "credit": "Good",
+                "term": 360,
+            },
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Origin": "https://malicious-attacker-domain.com",
+            },
+        )
+        self.assertEqual(post_csrf.status_code, 403)
+        self.assertIn("forbidden", post_csrf.json()["detail"].lower())
+
+        # 3. Cross-origin DELETE attempt
+        del_csrf = self.client.delete(
+            "/api/applications",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Origin": "https://malicious-attacker-domain.com",
+            },
+        )
+        self.assertEqual(del_csrf.status_code, 403)
+        self.assertIn("forbidden", del_csrf.json()["detail"].lower())
+
+    def test_client_ip_resolution_trusted_proxy(self):
+        """Verify get_client_ip respects X-Forwarded-For only when peer is in TRUSTED_PROXIES."""
+        from backend.main import get_client_ip
+        from starlette.requests import Request
+
+        # Peer is trusted proxy (127.0.0.1) -> should extract client IP from X-Forwarded-For
+        scope_trusted = {
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": [(b"x-forwarded-for", b"198.51.100.42, 127.0.0.1")],
+            "client": ("127.0.0.1", 12345),
+        }
+        req_trusted = Request(scope_trusted)
+        self.assertEqual(get_client_ip(req_trusted), "198.51.100.42")
+
+        # Peer is untrusted external IP -> must ignore spoofed X-Forwarded-For
+        scope_untrusted = {
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": [(b"x-forwarded-for", b"198.51.100.42")],
+            "client": ("203.0.113.88", 12345),
+        }
+        req_untrusted = Request(scope_untrusted)
+        self.assertEqual(get_client_ip(req_untrusted), "203.0.113.88")
 
 
 if __name__ == "__main__":

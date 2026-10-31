@@ -54,7 +54,7 @@ class TestPredictEndpoint(unittest.TestCase):
         }
 
     def test_predict_prime_applicant(self):
-        """Verify prime applicant receives Approved outcome with valid probabilities."""
+        """Verify prime applicant receives Approved outcome with valid probabilities and explanation."""
         with TestClient(app) as client:
             response = client.post("/predict", json=self.prime_applicant)
             self.assertEqual(response.status_code, 200)
@@ -69,8 +69,19 @@ class TestPredictEndpoint(unittest.TestCase):
             self.assertTrue(0 <= data["score"] <= 100)
             self.assertEqual(data["model_version"], "1.0.0")
 
+            # XAI Explanation verification
+            self.assertIn("explanation", data)
+            self.assertIsNotNone(data["explanation"])
+            expl = data["explanation"]
+            self.assertIn("base_probability", expl)
+            self.assertIn("top_drivers", expl)
+            self.assertIn("summary", expl)
+            self.assertIn("causal_disclaimer", expl)
+            self.assertGreater(len(expl["top_drivers"]), 0)
+            self.assertIn("statistical associations", expl["causal_disclaimer"].lower())
+
     def test_predict_subprime_applicant(self):
-        """Verify subprime applicant receives Not approved outcome with High risk tier."""
+        """Verify subprime applicant receives Not approved outcome with High risk tier and unfavorable drivers."""
         with TestClient(app) as client:
             response = client.post("/predict", json=self.subprime_applicant)
             self.assertEqual(response.status_code, 200)
@@ -81,6 +92,34 @@ class TestPredictEndpoint(unittest.TestCase):
             self.assertLess(data["approval_probability"], 0.50)
             self.assertGreater(data["rejection_probability"], 0.50)
             self.assertEqual(data["risk_tier"], "High")
+
+            # XAI Explanation verification
+            self.assertIn("explanation", data)
+            self.assertIsNotNone(data["explanation"])
+            expl = data["explanation"]
+            # Credit history should be among unfavorable drivers
+            unfavorable = [d for d in expl["top_drivers"] if d["direction"] == "unfavorable"]
+            self.assertGreater(len(unfavorable), 0)
+            credit_drivers = [d for d in unfavorable if "Credit" in d["feature"]]
+            self.assertGreater(len(credit_drivers), 0)
+
+    def test_prediction_explanation_driver_schema(self):
+        """Verify feature driver schema details within explanation."""
+        with TestClient(app) as client:
+            response = client.post("/predict", json=self.prime_applicant)
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            drivers = data["explanation"]["top_drivers"]
+            for d in drivers:
+                self.assertIn("feature", d)
+                self.assertIn("feature_key", d)
+                self.assertIn("value_display", d)
+                self.assertIn("contribution", d)
+                self.assertIn("direction", d)
+                self.assertIn(d["direction"], ["favorable", "unfavorable", "neutral"])
+                self.assertIn("impact_level", d)
+                self.assertIn(d["impact_level"], ["High", "Moderate", "Low"])
+                self.assertIn("description", d)
 
     def test_predict_matches_direct_pipeline_output(self):
         """Integration verification: API output matches direct scikit-learn pipeline inference."""
