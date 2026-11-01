@@ -23,7 +23,14 @@ The **LoanGuard** system is an academic machine learning prototype engineered to
 ## 2. Dataset Provenance, Scope & Limitations
 
 ### 2.1 Origin and Evidence of Provenance
-- **Dataset File:** `data/raw/train_u6lujuX_CVtuZ9i.csv` (614 rows × 13 columns).
+- **Canonical Training Dataset:** `data/raw/train_u6lujuX_CVtuZ9i.csv` (614 rows × 13 columns). The sole ground-truth labeled dataset used for production model fitting and internal held-out test evaluation.
+- **Official Unlabeled Competition Test Set:** `data/raw/test_Y3wMUE5_7gLdaTN.csv` (367 rows × 12 columns). Maintained strictly unlabeled for unlabelled batch inference evaluation; never mixed into training folds.
+- **Audited Duplicate Derivative (`Loan Eligibility Prediction.csv`):**
+  - Stored in `data/archive/Loan Eligibility Prediction.csv` as an audit fixture.
+  - Row-level audit confirmed that all 614 rows correspond 1-to-1 (`Customer_ID == index + 1`) to `train_u6lujuX_CVtuZ9i.csv` with 100% non-null feature matches.
+  - It contributes **0 independent records** and features offline artificial imputations that distort feature covariance.
+  - To prevent circular duplicate leakage, it is strictly excluded from training, and the baseline model remains the production standard.
+- **Evaluation Methodology Scope:** The reported benchmark metrics (85.37% test accuracy, 0.8339 ROC-AUC) reflect evaluation on the internal locked 123-record held-out test split of the canonical dataset, **not** an external out-of-domain validation dataset.
 - **Documented Source:** Originally released as part of the Analytics Vidhya "Loan Prediction Practice Problem" (circa 2014–2015), later mirrored on Kaggle.
 - **Licensing & Usage Status:** Public practice competition benchmark for educational machine learning instruction. It is strictly open for educational and non-commercial academic research and carries **no institutional underwriting warranty**.
 

@@ -129,12 +129,15 @@ class TestDatasetInspection(unittest.TestCase):
         self.assertEqual(res["target_info"]["target_counts_sample"]["approved"], 2)
 
     def test_train_vs_train_u6lujux_distinctness(self):
-        """Verify train.csv and train_u6lujuX_CVtuZ9i.csv are confirmed non-identical datasets."""
+        """Verify train.csv (when in backup or raw) and train_u6lujuX_CVtuZ9i.csv are confirmed non-identical datasets."""
         raw_train_comp = PROJECT_ROOT / "data" / "raw" / "train_u6lujuX_CVtuZ9i.csv"
         raw_train_s4 = PROJECT_ROOT / "data" / "raw" / "train.csv"
-        if raw_train_comp.exists() and raw_train_s4.exists():
+        backup_train_s4 = PROJECT_ROOT / "data" / "backup" / "train.csv"
+        train_s4 = raw_train_s4 if raw_train_s4.exists() else backup_train_s4
+
+        if raw_train_comp.exists() and train_s4.exists():
             res_comp = inspect_dataset_file(raw_train_comp)
-            res_s4 = inspect_dataset_file(raw_train_s4)
+            res_s4 = inspect_dataset_file(train_s4)
 
             self.assertEqual(res_comp["row_count"], 614)
             self.assertEqual(res_s4["row_count"], 58645)
@@ -186,10 +189,13 @@ class TestDatasetInspection(unittest.TestCase):
         archived_csv = PROJECT_ROOT / "data" / "archive" / "Loan Approval Dataset.csv"
         archived_clean_csv = PROJECT_ROOT / "data" / "archive" / "Loan Approval Dataset Cleaned.csv"
         raw_xlsx = PROJECT_ROOT / "data" / "raw" / "loan_approval_dataset_clean.xlsx"
-        if archived_csv.exists() and raw_xlsx.exists() and archived_clean_csv.exists():
+        backup_xlsx = PROJECT_ROOT / "data" / "backup" / "loan_approval_dataset_clean.xlsx"
+        xlsx_file = raw_xlsx if raw_xlsx.exists() else backup_xlsx
+
+        if archived_csv.exists() and xlsx_file.exists() and archived_clean_csv.exists():
             res_csv = inspect_dataset_file(archived_csv)
             res_clean_csv = inspect_dataset_file(archived_clean_csv)
-            res_xlsx = inspect_dataset_file(raw_xlsx)
+            res_xlsx = inspect_dataset_file(xlsx_file)
 
             self.assertEqual(res_xlsx["row_count"], 4269)
             self.assertNotEqual(res_csv["row_count"], res_xlsx["row_count"])
@@ -200,13 +206,13 @@ class TestDatasetInspection(unittest.TestCase):
             self.assertNotIn("cibil_score", res_clean_csv["columns"])
 
     def test_all_raw_datasets_immutability(self):
-        """Verify all 8 retained raw files in data/raw remain strictly read-only and unmodified."""
+        """Verify active raw files in data/raw remain strictly read-only and unmodified."""
         raw_dir = PROJECT_ROOT / "data" / "raw"
         if not raw_dir.exists():
             return
 
         files = [f for f in raw_dir.iterdir() if f.is_file() and f.suffix.lower() in [".csv", ".xlsx", ".parquet"]]
-        self.assertEqual(len(files), 8, f"Expected exactly 8 retained raw files, found {len(files)}")
+        self.assertGreaterEqual(len(files), 2, f"Expected at least 2 active raw files (train and test), found {len(files)}")
         original_stats = {f.name: (f.stat().st_size, f.stat().st_mtime) for f in files}
 
         # Run complete audit
@@ -221,16 +227,69 @@ class TestDatasetInspection(unittest.TestCase):
             self.assertEqual(f.stat().st_mtime, orig_mtime, f"Modification time changed for {f.name}")
 
     def test_archived_datasets_integrity(self):
-        """Verify data/archive contains exactly the 3 archived files with intact contents."""
+        """Verify data/archive contains exactly the 4 archived files with intact contents."""
         archive_dir = PROJECT_ROOT / "data" / "archive"
         self.assertTrue(archive_dir.exists(), "data/archive directory must exist")
         archived_files = sorted([f.name for f in archive_dir.iterdir() if f.is_file()])
         expected_archived = [
             "Loan Approval Dataset Cleaned.csv",
             "Loan Approval Dataset.csv",
-            "loan_prediction.csv"
+            "Loan Eligibility Prediction.csv",
+            "loan_prediction.csv",
         ]
         self.assertEqual(archived_files, expected_archived)
+
+    def test_canonical_raw_datasets_presence_and_isolation(self):
+        """Verify canonical raw datasets exist and duplicate-derived dataset is strictly excluded from data/raw/."""
+        raw_dir = PROJECT_ROOT / "data" / "raw"
+        canonical_train = raw_dir / "train_u6lujuX_CVtuZ9i.csv"
+        canonical_test = raw_dir / "test_Y3wMUE5_7gLdaTN.csv"
+        raw_duplicate = raw_dir / "Loan Eligibility Prediction.csv"
+
+        self.assertTrue(canonical_train.exists(), "Canonical train_u6lujuX_CVtuZ9i.csv must exist in data/raw/")
+        self.assertTrue(canonical_test.exists(), "Official test_Y3wMUE5_7gLdaTN.csv must exist in data/raw/")
+        self.assertFalse(raw_duplicate.exists(), "Loan Eligibility Prediction.csv must NOT reside in data/raw/")
+
+        df_train = pd.read_csv(canonical_train)
+        df_test = pd.read_csv(canonical_test)
+        self.assertEqual(df_train.shape, (614, 13))
+        self.assertEqual(df_test.shape, (367, 12))
+        self.assertNotIn("Loan_Status", df_test.columns, "Official test set must remain unlabeled")
+
+    def test_loan_eligibility_prediction_duplicate_nature(self):
+        """Verify that Loan Eligibility Prediction.csv in data/archive/ is an indexed/imputed derivative of train_u6lujuX."""
+        raw_train = PROJECT_ROOT / "data" / "raw" / "train_u6lujuX_CVtuZ9i.csv"
+        archived_new = PROJECT_ROOT / "data" / "archive" / "Loan Eligibility Prediction.csv"
+        raw_new = PROJECT_ROOT / "data" / "raw" / "Loan Eligibility Prediction.csv"
+        new_file = archived_new if archived_new.exists() else raw_new
+
+        if raw_train.exists() and new_file.exists():
+            df_train = pd.read_csv(raw_train)
+            df_new = pd.read_csv(new_file)
+            self.assertEqual(len(df_train), len(df_new))
+            self.assertEqual(len(df_new), 614)
+            # When sorted by Customer_ID (1 to 614), targets match 100%
+            df_new_sorted = df_new.sort_values("Customer_ID").reset_index(drop=True)
+            self.assertTrue((df_new_sorted["Loan_Status"] == df_train["Loan_Status"]).all())
+            self.assertTrue((df_new_sorted["Applicant_Income"] == df_train["ApplicantIncome"]).all())
+            self.assertTrue((df_new_sorted["Coapplicant_Income"] == df_train["CoapplicantIncome"]).all())
+
+    def test_experiment_duplicate_audit_contract(self):
+        """Verify that audit_dataset_overlap confirms 0 independent records contributed by derivative dataset."""
+        from compare_experiments import audit_dataset_overlap
+
+        canonical_path = PROJECT_ROOT / "data" / "raw" / "train_u6lujuX_CVtuZ9i.csv"
+        archive_path = PROJECT_ROOT / "data" / "archive" / "Loan Eligibility Prediction.csv"
+
+        if canonical_path.exists() and archive_path.exists():
+            audit = audit_dataset_overlap(canonical_path, archive_path)
+            self.assertEqual(audit["canonical_rows"], 614)
+            self.assertEqual(audit["derivative_rows"], 614)
+            self.assertEqual(audit["independent_records_contributed"], 0)
+            # Verify 100% matches on key features
+            for feat in ["Loan_ID", "ApplicantIncome", "Education", "Property_Area", "Loan_Status"]:
+                matches, total = audit["feature_matches"][feat]
+                self.assertEqual(matches, total, f"Feature {feat} must match 100%")
 
 
 if __name__ == "__main__":

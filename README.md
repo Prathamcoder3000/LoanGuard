@@ -204,9 +204,22 @@ In retail financial institutions, legacy loan underwriting workflows suffer from
 ## 📊 Dataset Audit, Preprocessing & Leakage Prevention
 
 ### Dataset Specifications
-- **Primary Source File**: `data/raw/train_u6lujuX_CVtuZ9i.csv` (614 rows × 13 columns).
+- **Canonical Production Dataset**: `data/raw/train_u6lujuX_CVtuZ9i.csv` (614 rows × 13 columns). The sole ground-truth labeled dataset used for production model training (`ml/train.py`), model evaluation (`ml/evaluate.py`), and exploratory data analysis.
 - **Target Variable**: `Loan_Status` (Binary: `Y` / `1` = Approved, `N` / `0` = Rejected; baseline approval rate ~68.7%).
-- **Split Protocol**: 80/20 Stratified train/test split with deterministic seed `42` (`n_train=491`, `n_test=123`).
+- **Split Protocol**: Deterministic 80/20 Stratified train/test split with locked seed `42` (`n_train=491`, `n_test=123`).
+- **Official Unlabeled Competition Test Set**: `data/raw/test_Y3wMUE5_7gLdaTN.csv` (367 rows × 12 columns). Used strictly for unlabelled batch inference diagnostic tests (`ml/evaluate.py`). It is never labeled, pseudo-labeled, or combined with training data.
+- **Dataset Architecture & Governance Quarantine**:
+  - `data/raw/`: Strictly hosts the two canonical production files (`train_u6lujuX_CVtuZ9i.csv` and `test_Y3wMUE5_7gLdaTN.csv`).
+  - `data/archive/`: Houses historical audit and duplicate verification fixtures:
+    - `Loan Eligibility Prediction.csv` (Audited duplicate derivative; contributes 0 independent records; excluded from training).
+    - `loan_prediction.csv` (100% identical duplicate of `train_u6lujuX_CVtuZ9i.csv`).
+    - `Loan Approval Dataset Cleaned.csv` (Obsolete 558-row pre-filtered subset missing `ApplicantIncome`).
+    - `Loan Approval Dataset.csv` (Historical 983-row concatenated file with 367 unlabelled null target rows).
+  - `data/backup/`: Quarantined out-of-scope and incompatible datasets (`credit_risk_50M.parquet`, `Full_Dataset_50000.csv`, `loan_approval_dataset_clean.xlsx`, `train.csv`, `test.csv`, `loan_data.csv`).
+- **Audited Duplicate Dataset (`Loan Eligibility Prediction.csv`) Policy**:
+  - Audit revealed that all 614 rows correspond 1-to-1 (`Customer_ID == index + 1`) to the applicants in `train_u6lujuX_CVtuZ9i.csv` with identical non-null financial and demographic attributes.
+  - The file contributes **0 independent records** and features offline arbitrary imputations for missing values.
+  - Merging this file does **not** increase the independent sample size and introduces duplicate data leakage. Consequently, it is strictly excluded from model training, and the baseline model remains the production standard.
 
 ### Preprocessing Strategy
 1. **Zero Data Leakage Guarantee**: The `ColumnTransformer` is fitted exclusively on the training split ($n=491$). Imputation medians and scaling parameters are never computed across the test partition.
@@ -231,14 +244,15 @@ In retail financial institutions, legacy loan underwriting workflows suffer from
 | **Zero-Rule Baseline** | 68.64% ± 0.40% | 50.00% | 0.4070 | 0.5000 | Trivial Majority Class |
 
 ### Final Hyperparameter Configuration
-The production model artifact uses a grid-search regularized **Random Forest Classifier**:
+The production model artifact (`models/loan_approval_model.joblib`) uses a regularized **Random Forest Classifier**:
 - `n_estimators`: `50`
 - `max_depth`: `4` (preventing branch memorization on small sample size)
 - `min_samples_split`: `2`
 - `min_samples_leaf`: `2`
 - `random_state`: `42`
 
-### Held-Out Evaluation Benchmarks (Test Set $n=123$)
+### Canonical Held-Out Evaluation Benchmarks (Locked Test Partition $n=123$)
+> **Note on Evaluation Methodology**: These benchmark figures represent performance on the locked 123-record held-out test split of the canonical dataset (`train_u6lujuX_CVtuZ9i.csv`), not an external out-of-domain validation dataset.
 
 | Metric | Score | Underwriting Context |
 | :--- | :---: | :--- |

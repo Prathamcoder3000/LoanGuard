@@ -38,7 +38,13 @@
 ## 3. Dataset Provenance, Scope & Limitations
 
 ### 3.1 Source & Origin Evidence
-- **Primary Source:** `data/raw/train_u6lujuX_CVtuZ9i.csv` (614 rows × 13 columns).
+- **Primary Source (Canonical Labeled Training Dataset):** `data/raw/train_u6lujuX_CVtuZ9i.csv` (614 rows × 13 columns).
+- **Official Unlabeled Competition Test Set:** `data/raw/test_Y3wMUE5_7gLdaTN.csv` (367 rows × 12 columns). Kept strictly unlabeled and isolated for unlabelled inference benchmarks; never mixed into training folds.
+- **Audited Duplicate Derivative Dataset (`Loan Eligibility Prediction.csv`):**
+  - Stored in `data/archive/Loan Eligibility Prediction.csv` as an audit fixture.
+  - Row-level audit confirmed that all 614 records map 1-to-1 (`Customer_ID == index + 1`) to `train_u6lujuX_CVtuZ9i.csv` with 100% feature correspondence across all non-null entries.
+  - The file contributes **0 independent records** and contains manual offline imputations that distort feature covariance.
+  - It is strictly excluded from production training to avoid circular duplicate leakage, ensuring the baseline model trained on `train_u6lujuX_CVtuZ9i.csv` remains the sole production artifact.
 - **Origin:** Originally hosted as the Analytics Vidhya "Loan Prediction Practice Problem" (circa 2014–2015) and subsequently mirrored on Kaggle.
 - **Licensing & Restrictions:** Open practice competition dataset provided strictly for educational purposes and algorithmic benchmarking. It carries **no warranty, commercial endorsement, or institutional certification**.
 
@@ -57,6 +63,7 @@
 
 ### 3.4 Representativeness & Structural Limitations
 - **Sample Size:** Extremely small for enterprise credit risk modeling (only 614 rows total: 491 development, 123 held-out test).
+- **Evaluation Methodology Scope:** Reported benchmark metrics (85.37% test accuracy, 0.8339 ROC-AUC) reflect evaluation on the internal locked 123-record held-out test split of the canonical dataset, **not** an external out-of-domain validation dataset.
 - **Demographic Skew:**
   - `Gender`: 81.4% Male (489) vs 18.6% Female (112) among recorded instances.
   - `Married`: 64.8% Married (398) vs 35.2% Single (213).
