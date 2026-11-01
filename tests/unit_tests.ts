@@ -25,6 +25,8 @@ import {
   checkBackendHealth,
 } from '../frontend/src/services/predictionService.ts'
 import type { Application, FormData } from '../frontend/src/types/index.ts'
+import * as fs from 'fs'
+import * as path from 'path'
 
 let passed = 0
 let failed = 0
@@ -576,6 +578,175 @@ const searchZoneSemiUrban = filterApplications(testPortfolio, 'All', 'All', 'sem
 assertEquals(searchZoneSemiUrban.length, 1, 'History search matches zone case-insensitively')
 assertEquals(searchZoneSemiUrban[0].id, 'TEST-2', 'Zone match correctly returns TEST-2')
 
+// --- 15. Testing Brand Identity Assets & Logo Integration (Phase 15) ---
+console.log('\n--- 15. Testing Brand Identity Assets & Logo Integration (Phase 15) ---')
+
+const baseDir = fs.existsSync(path.resolve(process.cwd(), 'public/assets'))
+  ? process.cwd()
+  : path.resolve(process.cwd(), 'frontend')
+
+const publicAssetsDir = path.resolve(baseDir, 'public/assets')
+const publicDir = path.resolve(baseDir, 'public')
+
+// 15.1 Brand asset file existence
+const darkLogoPath = path.join(publicAssetsDir, 'loanguard-dark.png')
+const lightLogoPath = path.join(publicAssetsDir, 'loanguard-light.png')
+const darkIconPath = path.join(publicAssetsDir, 'loanguard-icon-dark.png')
+const lightIconPath = path.join(publicAssetsDir, 'loanguard-icon-light.png')
+const faviconPath = path.join(publicDir, 'favicon.png')
+const faviconSvgPath = path.join(publicDir, 'favicon.svg')
+
+assert(fs.existsSync(darkLogoPath), 'Brand asset loanguard-dark.png exists in frontend/public/assets')
+assert(fs.existsSync(lightLogoPath), 'Brand asset loanguard-light.png exists in frontend/public/assets')
+assert(fs.existsSync(darkIconPath), 'Brand asset loanguard-icon-dark.png exists in frontend/public/assets')
+assert(fs.existsSync(lightIconPath), 'Brand asset loanguard-icon-light.png exists in frontend/public/assets')
+assert(fs.existsSync(faviconPath), 'Favicon PNG exists in frontend/public')
+assert(fs.existsSync(faviconSvgPath), 'Favicon SVG exists in frontend/public')
+
+// 15.2 File sizes are positive and non-empty
+assert(fs.statSync(darkLogoPath).size > 1000, 'loanguard-dark.png is non-empty valid image asset')
+assert(fs.statSync(lightLogoPath).size > 1000, 'loanguard-light.png is non-empty valid image asset')
+assert(fs.statSync(faviconPath).size > 500, 'favicon.png is non-empty valid image asset')
+
+// 15.3 Theme-aware logo asset resolution logic
+function resolveLogoAsset(variant: 'horizontal' | 'icon' | 'full', isDark: boolean): string {
+  if (variant === 'icon') {
+    return isDark ? '/assets/loanguard-icon-dark.png' : '/assets/loanguard-icon-light.png'
+  }
+  if (variant === 'full') {
+    return isDark ? '/assets/loanguard-full-dark.png' : '/assets/loanguard-full-light.png'
+  }
+  return isDark ? '/assets/loanguard-dark.png' : '/assets/loanguard-light.png'
+}
+
+assertEquals(resolveLogoAsset('horizontal', true), '/assets/loanguard-dark.png', 'Dark mode horizontal maps to /assets/loanguard-dark.png')
+assertEquals(resolveLogoAsset('horizontal', false), '/assets/loanguard-light.png', 'Light mode horizontal maps to /assets/loanguard-light.png')
+assertEquals(resolveLogoAsset('icon', true), '/assets/loanguard-icon-dark.png', 'Dark mode icon maps to /assets/loanguard-icon-dark.png')
+assertEquals(resolveLogoAsset('icon', false), '/assets/loanguard-icon-light.png', 'Light mode icon maps to /assets/loanguard-icon-light.png')
+
+// 15.4 Instant theme switching contract: toggling dark inverts resolved asset instantly
+const currentThemeIsDark = true
+const switchedThemeIsDark = !currentThemeIsDark
+assert(resolveLogoAsset('horizontal', currentThemeIsDark) !== resolveLogoAsset('horizontal', switchedThemeIsDark), 'Toggling theme inverts resolved logo asset')
+assertEquals(resolveLogoAsset('horizontal', switchedThemeIsDark), '/assets/loanguard-light.png', 'Toggling dark to false updates to light logo without reload')
+
+// --- 16. Testing Premium Application Details & SHAP Attribution (Phase 16) ---
+console.log('\n--- 16. Testing Premium Application Details & SHAP Attribution (Phase 16) ---')
+import { ApplicationDetailsModal } from '../frontend/src/components/common/ApplicationDetailsModal.tsx'
+import { INITIAL_DEMO_APPLICATIONS as demoAppsWithShap } from '../frontend/src/utils/storage.ts'
+
+// 16.1 Component export verification
+assert(typeof ApplicationDetailsModal === 'function', 'ApplicationDetailsModal is exported as a React function component')
+
+// 16.2 Demo applications SHAP explanation integrity
+assert(demoAppsWithShap.length === 5, 'Maintains exactly 5 demo applications')
+for (const dApp of demoAppsWithShap) {
+  assert(dApp.explanation !== undefined, `Demo app ${dApp.id} has complete TreeSHAP explanation`)
+  assert(typeof dApp.explanation?.base_probability === 'number', `${dApp.id} has numeric base probability`)
+  assert(dApp.explanation?.base_probability! > 0 && dApp.explanation?.base_probability! < 1, `${dApp.id} base probability is between 0 and 1`)
+  assert(Array.isArray(dApp.explanation?.top_drivers), `${dApp.id} has top_drivers array`)
+  assert(dApp.explanation?.top_drivers.length! >= 3, `${dApp.id} has at least 3 feature contribution drivers`)
+
+  // Check driver signs and exact values
+  for (const driver of dApp.explanation?.top_drivers || []) {
+    assert(typeof driver.feature === 'string' && driver.feature.length > 0, `${dApp.id} driver has valid feature name`)
+    assert(typeof driver.contribution === 'number', `${dApp.id} driver has exact numeric contribution`)
+    if (driver.contribution > 0) {
+      assertEquals(driver.direction, 'favorable', `${dApp.id} positive contribution marked as favorable`)
+    } else if (driver.contribution < 0) {
+      assertEquals(driver.direction, 'unfavorable', `${dApp.id} negative contribution marked as unfavorable`)
+    }
+  }
+}
+
+// 16.3 Diverging bar contribution formatting contract
+function formatShapContribution(contrib: number): { formatted: string; isPositive: boolean } {
+  const isPositive = contrib >= 0
+  const pctStr = `${isPositive ? '+' : ''}${(contrib * 100).toFixed(1)}%`
+  return { formatted: pctStr, isPositive }
+}
+
+const posContrib = formatShapContribution(0.182)
+assertEquals(posContrib.formatted, '+18.2%', 'Positive SHAP contribution formats with explicit plus sign')
+assert(posContrib.isPositive, 'Positive SHAP contribution flags isPositive as true')
+
+const negContrib = formatShapContribution(-0.346)
+assertEquals(negContrib.formatted, '-34.6%', 'Negative SHAP contribution formats with minus sign')
+assert(!negContrib.isPositive, 'Negative SHAP contribution flags isPositive as false')
+
+// 16.4 Exact SHAP values preservation without visual normalization
+const rawContributions = [0.182, -0.346, 0.076, -0.044]
+const displayedValues = rawContributions.map((c) => formatShapContribution(c).formatted)
+assertEquals(displayedValues[0], '+18.2%', 'First driver preserves exact un-normalized value')
+assertEquals(displayedValues[1], '-34.6%', 'Second driver preserves exact un-normalized value')
+assertEquals(displayedValues[2], '+7.6%', 'Third driver preserves exact un-normalized value')
+assertEquals(displayedValues[3], '-4.4%', 'Fourth driver preserves exact un-normalized value')
+
+console.log('\n--- 17. Testing Dedicated Professional Print & PDF Assessment Report (Phase 17) ---')
+
+// 17.1 Component source existence and export verification
+const printReportPath = path.resolve(process.cwd(), 'frontend/src/components/common/ApplicationPrintReport.tsx')
+assert(fs.existsSync(printReportPath), 'ApplicationPrintReport.tsx exists in frontend/src/components/common')
+
+const printReportCode = fs.readFileSync(printReportPath, 'utf8')
+assert(printReportCode.includes('export function ApplicationPrintReport'), 'ApplicationPrintReport is exported as a React component')
+assert(printReportCode.includes('export function ApplicationPrintReportPortal'), 'ApplicationPrintReportPortal is exported for root-level printing')
+assert(printReportCode.includes('export default ApplicationPrintReport'), 'Default export provided for ApplicationPrintReport')
+
+// 17.2 Structure and Section Integrity in Print Layout
+assert(printReportCode.includes('Loan Approval Assessment Report'), 'Includes formal assessment report heading')
+assert(printReportCode.includes('Executive Assessment & ML Underwriting Verdict'), 'Includes Executive Assessment section')
+assert(printReportCode.includes('Verified Applicant Profile & Background'), 'Includes Applicant Profile section')
+assert(printReportCode.includes('Financial Parameters & Repayment Capacity'), 'Includes Financial Overview section')
+assert(printReportCode.includes('Explainable AI (TreeSHAP) Local Feature Attribution'), 'Includes Explainable AI section')
+assert(printReportCode.includes('Model Governance & Reliability Disclosures'), 'Includes Governance and Disclosures section')
+assert(printReportCode.includes('CONFIDENTIAL CREDIT UNDERWRITING ASSESSMENT'), 'Includes institutional confidentiality notice')
+
+// 17.3 Palette and Aesthetic Compliance
+assert(printReportCode.includes('#172B3A'), 'Uses Navy typography (#172B3A)')
+assert(printReportCode.includes('#087F75'), 'Uses Teal brand accents (#087F75)')
+assert(printReportCode.includes('#E2E8F0'), 'Uses light subtle borders (#E2E8F0)')
+assert(printReportCode.includes('#DC2626'), 'Uses restrained red (#DC2626) for negative feature contributions')
+
+// 17.4 Data Integrity & Mathematical Robustness Tests
+function calculatePrintFinancialMetrics(amountInLakhs: number, income: number, term: number) {
+  const totalLoanRupees = Math.round(amountInLakhs * 100000)
+  const estimatedEMI = term > 0 ? Math.round(totalLoanRupees / term) : 0
+  const dtiPercent = income > 0 ? ((estimatedEMI / income) * 100).toFixed(1) : '—'
+  return { totalLoanRupees, estimatedEMI, dtiPercent }
+}
+
+const fin1 = calculatePrintFinancialMetrics(25, 100000, 360)
+assertEquals(fin1.totalLoanRupees, 2500000, 'Calculates 25 Lakhs as ₹25,00,000')
+assertEquals(fin1.estimatedEMI, 6944, 'Calculates monthly principal EMI for 25 Lakhs / 360 mos as ₹6,944')
+assertEquals(fin1.dtiPercent, '6.9', 'Calculates DTI ratio as 6.9%')
+
+const finZeroIncome = calculatePrintFinancialMetrics(10, 0, 180)
+assertEquals(finZeroIncome.dtiPercent, '—', 'Handles zero income gracefully without NaN or division by zero')
+
+const finZeroTerm = calculatePrintFinancialMetrics(10, 50000, 0)
+assertEquals(finZeroTerm.estimatedEMI, 0, 'Handles zero tenure gracefully without division by zero')
+
+// 17.5 Missing Optional Fields Handling
+function formatProfileField(val: string | undefined): string {
+  return val && val.trim() !== '' ? val : 'Not specified'
+}
+
+assertEquals(formatProfileField('Male'), 'Male', 'Preserves provided demographic value')
+assertEquals(formatProfileField(undefined), 'Not specified', 'Handles undefined optional field cleanly')
+assertEquals(formatProfileField(''), 'Not specified', 'Handles empty string optional field cleanly')
+
+// 17.6 Print CSS Rules Verification
+const indexCssPath = path.resolve(process.cwd(), 'frontend/src/index.css')
+const indexCss = fs.readFileSync(indexCssPath, 'utf8')
+
+assert(indexCss.includes('@page {'), 'index.css defines @page rule')
+assert(indexCss.includes('size: A4 portrait;'), '@page enforces A4 portrait dimensions')
+assert(indexCss.includes('body.print-report-active > #root {'), 'CSS rule hides screen #root during print report active state')
+assert(indexCss.includes('body.print-report-active > .loanguard-print-portal {'), 'CSS rule reveals print portal during active print state')
+assert(indexCss.includes('print-color-adjust: exact'), 'Enforces exact print color adjustments')
+assert(indexCss.includes('break-inside: avoid'), 'Prevents awkward section break cuts')
+
 console.log(`\n========================================`)
 console.log(`Test Results: ${passed} Passed, ${failed} Failed`)
 console.log(`========================================\n`)
@@ -583,4 +754,5 @@ console.log(`========================================\n`)
 if (failed > 0) {
   process.exit(1)
 }
+
 

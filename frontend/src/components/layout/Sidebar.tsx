@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { checkBackendHealth } from '../../services/predictionService'
+import { Logo } from '../common/Logo'
 
 export const NAV_ITEMS = [
   { id: 'dashboard' as const, label: 'Dashboard', icon: LayoutDashboard },
@@ -29,6 +30,7 @@ type SidebarProps = {
   isAuthenticated?: boolean
   onSignOut?: () => void
   onGoLanding?: () => void
+  dark?: boolean
 }
 
 export function Sidebar({
@@ -41,6 +43,7 @@ export function Sidebar({
   isAuthenticated = false,
   onSignOut,
   onGoLanding,
+  dark,
 }: SidebarProps) {
   const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'offline'>('checking')
   const [modelVersion, setModelVersion] = useState<string | null>(null)
@@ -75,11 +78,17 @@ export function Sidebar({
   return (
     <>
       <aside id="app-sidebar" className={`sidebar ${mobileOpen ? 'open' : ''}`}>
-        <div className="brand">
-          <div className="brand-mark">
-            <ShieldCheck size={22} />
-          </div>
-          <span>LoanGuard</span>
+        <div className="brand flex items-center justify-between">
+          <button
+            onClick={() => {
+              if (onGoLanding) onGoLanding()
+              else go('dashboard')
+            }}
+            className="flex items-center text-left focus:outline-hidden hover:opacity-90 transition-opacity bg-transparent border-0 p-0 cursor-pointer"
+            title="LoanGuard Underwriting Platform"
+          >
+            <Logo variant="horizontal" size="md" dark={dark} />
+          </button>
           <button
             className="icon mobile-close"
             onClick={() => setMobileOpen(false)}

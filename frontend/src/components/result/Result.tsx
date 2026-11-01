@@ -14,6 +14,7 @@ import {
 import { Badge } from '../common/Badge'
 import { CardHead } from '../common/CardHead'
 import { formatINR } from '../../utils/finance'
+import { ApplicationPrintReportPortal } from '../common/ApplicationPrintReport'
 
 type ResultProps = {
   app: Application
@@ -29,8 +30,9 @@ export function Result({ app, go }: ResultProps) {
       : String(app.score)
 
   return (
-    <div className="result-wrap">
-      <div className={`result-hero ${approved ? 'approved' : 'declined'}`}>
+    <>
+      <div className="result-wrap print:hidden">
+        <div className={`result-hero ${approved ? 'approved' : 'declined'}`}>
         <div className="result-symbol" aria-hidden="true">
           {approved ? <Check /> : <X />}
         </div>
@@ -228,6 +230,10 @@ export function Result({ app, go }: ResultProps) {
         </button>
       </div>
     </div>
+
+    {/* Dedicated Institutional A4 Print Document Portal */}
+    <ApplicationPrintReportPortal app={app} />
+  </>
   )
 }
 

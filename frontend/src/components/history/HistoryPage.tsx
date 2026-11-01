@@ -5,6 +5,7 @@ import { Badge } from '../common/Badge'
 import { Empty } from '../common/Empty'
 import { Modal } from '../common/Modal'
 import { PageIntro } from '../common/PageIntro'
+import { ApplicationDetailsModal } from '../common/ApplicationDetailsModal'
 import { formatINR } from '../../utils/finance'
 
 type HistoryPageProps = {
@@ -217,78 +218,11 @@ export function HistoryPage({ apps }: HistoryPageProps) {
       </div>
 
       {selected && (
-        <Modal title="Application details" close={() => setSelected(null)}>
-          <div className="summary">
-            <div className="summary-group-title">Application Profile</div>
-            <SummaryItem label="Reference ID" value={selected.id} />
-            <SummaryItem
-              label="Evaluation Timestamp"
-              value={new Date(selected.date).toLocaleString('en-IN')}
-            />
-            <SummaryItem label="Property Area" value={selected.zone} />
-            <SummaryItem label="Education" value={selected.education} />
-            <SummaryItem label="Credit History" value={selected.credit} />
-
-            <div className="summary-group-title">Financial Parameters</div>
-            <SummaryItem label="Requested Loan Amount" value={formatINR(selected.amount * 100000)} />
-            <SummaryItem label="Household Monthly Income" value={`${formatINR(selected.income)} / mo`} />
-            <SummaryItem label="Tenure" value={`${selected.term / 12} years (${selected.term} months)`} />
-
-            <div className="summary-group-title">Machine Learning Evaluation</div>
-            <SummaryItem
-              label="Assessed Score"
-              value={`${selected.score} / 100 (${
-                selected.risk === 'Low'
-                  ? 'Favorable indicators'
-                  : selected.risk === 'High'
-                  ? 'Unfavorable indicators'
-                  : 'Moderate indicators'
-              })`}
-            />
-            <SummaryItem label="Outcome" value={selected.outcome} />
-            {selected.approvalProbability !== undefined && (
-              <SummaryItem
-                label="Approval Probability"
-                value={`${(selected.approvalProbability * 100).toFixed(1)}%`}
-              />
-            )}
-            <SummaryItem
-              label="Model Version"
-              value={selected.modelVersion ? `v${selected.modelVersion} (ML Pipeline)` : 'Legacy / Rule-based evaluation'}
-            />
-            {selected.message && (
-              <SummaryItem label="Decision Note" value={selected.message} />
-            )}
-
-            {selected.explanation && (
-              <>
-                <div className="summary-group-title">Explainable AI Decision Attribution</div>
-                <SummaryItem label="Attribution Summary" value={selected.explanation.summary} />
-                <SummaryItem
-                  label="Portfolio Baseline"
-                  value={`${(selected.explanation.base_probability * 100).toFixed(1)}%`}
-                />
-                {selected.explanation.top_drivers.map((d) => (
-                  <SummaryItem
-                    key={d.feature}
-                    label={`${d.feature} (${d.direction === 'favorable' ? 'Positive' : d.direction === 'unfavorable' ? 'Negative' : 'Neutral'})`}
-                    value={`${d.contribution >= 0 ? '+' : ''}${(d.contribution * 100).toFixed(1)}% — ${d.description}`}
-                  />
-                ))}
-              </>
-            )}
-          </div>
-        </Modal>
+        <ApplicationDetailsModal
+          app={selected}
+          onClose={() => setSelected(null)}
+        />
       )}
     </>
-  )
-}
-
-function SummaryItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="summary-row">
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
   )
 }

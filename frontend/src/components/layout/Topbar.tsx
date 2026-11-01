@@ -1,6 +1,7 @@
 import type { Page } from '../../types'
 import { Menu, Moon, Sun } from 'lucide-react'
 import { NAV_ITEMS } from './Sidebar'
+import { Logo } from '../common/Logo'
 
 type TopbarProps = {
   page: Page
@@ -47,6 +48,10 @@ export function Topbar({
       >
         <Menu />
       </button>
+
+      <div className="flex items-center gap-2 md:hidden">
+        <Logo variant="icon" size="sm" dark={dark} />
+      </div>
 
       <div className="top-title flex items-center gap-3">
         <span>{currentTitle}</span>

@@ -20,6 +20,7 @@ import {
   Cpu,
 } from 'lucide-react'
 import type { Page } from '../../types'
+import { Logo } from '../common/Logo'
 
 interface LandingPageProps {
   go: (page: Page) => void
@@ -60,17 +61,16 @@ export function LandingPage({
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Brand */}
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--primary)] text-[var(--primary-text)] shadow-sm">
-              <Shield className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="font-semibold text-lg tracking-tight text-[var(--text)]">
-                LoanGuard
-              </span>
-              <span className="ml-2 hidden rounded border border-[var(--line)] bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[var(--muted)] sm:inline-block">
-                Underwriting Intelligence
-              </span>
-            </div>
+            <button
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="flex items-center text-left focus:outline-hidden hover:opacity-90 transition-opacity bg-transparent border-0 p-0 cursor-pointer"
+              title="LoanGuard Underwriting Platform"
+            >
+              <Logo variant="horizontal" size="md" dark={dark} />
+            </button>
+            <span className="hidden rounded border border-[var(--line)] bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[var(--muted)] lg:inline-block">
+              Underwriting Intelligence
+            </span>
           </div>
 
           {/* Desktop Nav Links */}
@@ -632,10 +632,9 @@ export function LandingPage({
       <footer className="border-t border-[var(--line)] bg-[var(--bg)] py-12 text-sm text-[var(--muted)]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-2.5">
-              <Shield className="h-5 w-5 text-[var(--text)]" />
-              <span className="font-semibold text-[var(--text)]">LoanGuard</span>
-              <span className="text-xs text-[var(--muted)]">— ML-Based Underwriting System</span>
+            <div className="flex items-center gap-3">
+              <Logo variant="horizontal" size="sm" dark={dark} />
+              <span className="text-xs text-[var(--muted)] hidden sm:inline">— ML-Based Underwriting System</span>
             </div>
 
             <div className="flex items-center gap-6 text-xs text-[var(--text-secondary)]">

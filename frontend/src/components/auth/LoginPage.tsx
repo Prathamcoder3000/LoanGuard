@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import type { Page } from '../../types'
+import { Logo } from '../common/Logo'
 
 interface LoginPageProps {
   onNavigateRoute: (route: 'landing' | 'login' | 'register' | 'app') => void
@@ -67,9 +68,10 @@ export function LoginPage({ onNavigateRoute, go, dark, setDark }: LoginPageProps
       <header className="flex h-16 items-center justify-between px-6 border-b border-[var(--line)] bg-[var(--surface)]">
         <button
           onClick={() => onNavigateRoute('landing')}
-          className="inline-flex items-center gap-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+          className="inline-flex items-center gap-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
+          <Logo variant="icon" size="xs" dark={dark} />
           <span>Back to LoanGuard</span>
         </button>
 
@@ -90,18 +92,14 @@ export function LoginPage({ onNavigateRoute, go, dark, setDark }: LoginPageProps
           {/* Left: Sign-in Form */}
           <div className="lg:col-span-6 max-w-md mx-auto w-full">
             <div className="rounded-2xl border border-[var(--line-strong)] bg-[var(--surface)] p-8 shadow-sm">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--primary)] text-[var(--primary-text)] shadow-xs">
-                  <Shield className="h-5 w-5" />
-                </div>
-                <div>
-                  <h1 className="text-xl font-bold tracking-tight text-[var(--text)]">
-                    Sign in to LoanGuard
-                  </h1>
-                  <p className="text-xs text-[var(--muted)]">
-                    Institutional Underwriting Portal
-                  </p>
-                </div>
+              <div className="mb-6">
+                <Logo variant="horizontal" size="lg" dark={dark} className="mb-4" />
+                <h1 className="text-xl font-bold tracking-tight text-[var(--text)]">
+                  Sign in to LoanGuard
+                </h1>
+                <p className="text-xs text-[var(--muted)] mt-1">
+                  Institutional Underwriting Portal
+                </p>
               </div>
 
               {error && (

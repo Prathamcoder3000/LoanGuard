@@ -15,6 +15,8 @@ import { Empty } from '../common/Empty'
 import { Modal } from '../common/Modal'
 import { Stat } from '../common/Stat'
 import { Step } from '../common/Step'
+import { Logo } from '../common/Logo'
+import { ApplicationDetailsModal } from '../common/ApplicationDetailsModal'
 import { formatINR } from '../../utils/finance'
 
 type DashboardProps = {
@@ -41,7 +43,10 @@ export function Dashboard({ apps, go, userName = 'Arjun' }: DashboardProps) {
     <>
       <section className="welcome">
         <div>
-          <span className="eyebrow">LOAN INTELLIGENCE PLATFORM</span>
+          <div className="flex items-center gap-2 mb-1.5">
+            <Logo variant="icon" size="xs" className="w-4 h-4 rounded-xs" />
+            <span className="eyebrow !mb-0">LOAN INTELLIGENCE PLATFORM</span>
+          </div>
           <h1>Good day, {firstName}.</h1>
           <p>Review your portfolio activity and assess a new loan application.</p>
         </div>
@@ -240,81 +245,10 @@ export function Dashboard({ apps, go, userName = 'Arjun' }: DashboardProps) {
 
       {/* Application Detail Inspection Modal */}
       {selectedApp && (
-        <Modal title={`Application details (${selectedApp.id})`} close={() => setSelectedApp(null)}>
-          <div className="summary">
-            <div className="summary-group-title">Application Profile</div>
-            <div className="summary-row">
-              <span>Reference ID</span>
-              <strong>{selectedApp.id}</strong>
-            </div>
-            <div className="summary-row">
-              <span>Evaluation Timestamp</span>
-              <strong>{new Date(selectedApp.date).toLocaleString('en-IN')}</strong>
-            </div>
-            <div className="summary-row">
-              <span>Property Area</span>
-              <strong>{selectedApp.zone}</strong>
-            </div>
-            <div className="summary-row">
-              <span>Education</span>
-              <strong>{selectedApp.education}</strong>
-            </div>
-            <div className="summary-row">
-              <span>Credit History</span>
-              <strong>{selectedApp.credit}</strong>
-            </div>
-
-            <div className="summary-group-title">Financial Parameters</div>
-            <div className="summary-row">
-              <span>Requested Loan Amount</span>
-              <strong>{formatINR(selectedApp.amount * 100000)}</strong>
-            </div>
-            <div className="summary-row">
-              <span>Household Monthly Income</span>
-              <strong>{formatINR(selectedApp.income)} / mo</strong>
-            </div>
-            <div className="summary-row">
-              <span>Tenure</span>
-              <strong>{`${selectedApp.term / 12} years (${selectedApp.term} months)`}</strong>
-            </div>
-
-            <div className="summary-group-title">Machine Learning Decision</div>
-            <div className="summary-row">
-              <span>Predicted Outcome</span>
-              <strong>{selectedApp.outcome}</strong>
-            </div>
-            {selectedApp.approvalProbability !== undefined && (
-              <div className="summary-row">
-                <span>Approval Probability</span>
-                <strong>{(selectedApp.approvalProbability * 100).toFixed(1)}%</strong>
-              </div>
-            )}
-            <div className="summary-row">
-              <span>Underwriting Score</span>
-              <strong>{selectedApp.score} / 100</strong>
-            </div>
-            <div className="summary-row">
-              <span>Risk Classification</span>
-              <strong>{`${selectedApp.risk} risk`}</strong>
-            </div>
-
-            {selectedApp.explanation && (
-              <>
-                <div className="summary-group-title">Explainable AI Attribution</div>
-                <div className="summary-row">
-                  <span>Summary</span>
-                  <strong>{selectedApp.explanation.summary}</strong>
-                </div>
-                {selectedApp.explanation.top_drivers.slice(0, 3).map((d) => (
-                  <div key={d.feature} className="summary-row">
-                    <span>{d.feature}</span>
-                    <strong>{`${d.contribution >= 0 ? '+' : ''}${(d.contribution * 100).toFixed(1)}% — ${d.description}`}</strong>
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
-        </Modal>
+        <ApplicationDetailsModal
+          app={selectedApp}
+          onClose={() => setSelectedApp(null)}
+        />
       )}
     </>
   )

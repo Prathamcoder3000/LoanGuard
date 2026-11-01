@@ -18,6 +18,7 @@ import { LandingPage } from './components/landing/LandingPage'
 import { LoginPage } from './components/auth/LoginPage'
 import { RegisterPage } from './components/auth/RegisterPage'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { Logo } from './components/common/Logo'
 
 type RoutePath = 'landing' | 'login' | 'register' | 'app'
 
@@ -212,6 +213,7 @@ function AppInner() {
     if (appsLoading && (page === 'dashboard' || page === 'history' || page === 'insights')) {
       return (
         <div className="flex flex-col items-center justify-center py-24 text-[var(--muted)]">
+          <Logo variant="horizontal" size="md" dark={dark} className="mb-4 opacity-90" />
           <div
             className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-full animate-spin mb-3"
             role="status"
@@ -263,6 +265,7 @@ function AppInner() {
         isAuthenticated={isAuthenticated}
         onSignOut={handleSignOut}
         onGoLanding={() => navigateRoute('landing')}
+        dark={dark}
       />
 
       <main id="main-content">

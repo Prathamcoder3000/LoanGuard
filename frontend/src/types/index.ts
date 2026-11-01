@@ -37,6 +37,10 @@ export type Application = {
   education: string
   credit: string
   term: number
+  gender?: string
+  married?: string
+  dependents?: string
+  selfEmployed?: string
   approvalProbability?: number
   rejectionProbability?: number
   modelVersion?: string
