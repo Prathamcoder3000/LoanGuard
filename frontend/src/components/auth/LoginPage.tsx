@@ -21,9 +21,16 @@ interface LoginPageProps {
   go: (page: Page) => void
   dark: boolean
   setDark: (val: boolean | ((prev: boolean) => boolean)) => void
+  hasPendingResult?: boolean
 }
 
-export function LoginPage({ onNavigateRoute, go, dark, setDark }: LoginPageProps) {
+export function LoginPage({
+  onNavigateRoute,
+  go,
+  dark,
+  setDark,
+  hasPendingResult = false,
+}: LoginPageProps) {
   const { login } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -45,7 +52,11 @@ export function LoginPage({ onNavigateRoute, go, dark, setDark }: LoginPageProps
       await login(email, password)
       // Successfully authenticated
       onNavigateRoute('app')
-      go('dashboard')
+      if (hasPendingResult) {
+        go('result')
+      } else {
+        go('dashboard')
+      }
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message)

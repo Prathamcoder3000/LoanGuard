@@ -27,6 +27,8 @@ export type BackendPredictionRequest = {
   zone: string
 }
 
+import { getSavedSessionToken } from './authService'
+
 export type BackendPredictionResponse = {
   outcome: Outcome
   approved: boolean
@@ -37,6 +39,7 @@ export type BackendPredictionResponse = {
   model_version: string
   message: string
   explanation?: PredictionExplanation
+  tier?: 'guest' | 'authenticated'
 }
 
 export type BackendHealthResponse = {
@@ -143,14 +146,21 @@ export async function fetchModelInfo(): Promise<BackendModelInfoResponse> {
 export async function predictLoan(f: FormData): Promise<Omit<Application, 'id' | 'date'>> {
   const payload = formatPredictionPayload(f)
 
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  }
+  const token = getSavedSessionToken()
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`
+  }
+
   let response: Response
   try {
     response = await fetch(`${API_BASE_URL}/predict`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
+      headers,
+      credentials: 'include',
       body: JSON.stringify(payload),
     })
   } catch (netErr: unknown) {
@@ -207,6 +217,7 @@ export async function predictLoan(f: FormData): Promise<Omit<Application, 'id' |
     modelVersion: result.model_version,
     message: result.message,
     explanation: result.explanation,
+    tier: result.tier,
   }
 }
 

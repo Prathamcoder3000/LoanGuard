@@ -57,7 +57,6 @@ function AppInner() {
     let isMounted = true
     setAppsLoading(true)
     setApps([])
-    setLast(null)
 
     fetchApplications(isAuthenticated)
       .then((data) => {
@@ -151,12 +150,15 @@ function AppInner() {
   const effectiveUserName = user?.full_name || 'Arjun Sharma'
   const effectiveUserRole = user?.role ? `${user.role.charAt(0).toUpperCase() + user.role.slice(1)}` : 'Underwriter'
 
-  // If already authenticated and visiting login or register, automatically navigate to app dashboard
+  // If already authenticated and visiting login or register, automatically navigate to app dashboard or active result
   useEffect(() => {
     if (!authLoading && isAuthenticated && (route === 'login' || route === 'register')) {
       navigateRoute('app')
+      if (last) {
+        setPage('result')
+      }
     }
-  }, [authLoading, isAuthenticated, route])
+  }, [authLoading, isAuthenticated, route, last])
 
   // Prevent flashing guest/demo data while the session is resolving on refresh
   if (authLoading) {
@@ -193,6 +195,7 @@ function AppInner() {
         go={go}
         dark={dark}
         setDark={setDark}
+        hasPendingResult={!!last}
       />
     )
   }
@@ -204,6 +207,7 @@ function AppInner() {
         go={go}
         dark={dark}
         setDark={setDark}
+        hasPendingResult={!!last}
       />
     )
   }
@@ -230,7 +234,19 @@ function AppInner() {
       case 'prediction':
         return <Prediction onResult={handleNewPrediction} />
       case 'result':
-        return last ? <Result app={last} go={go} /> : <Dashboard apps={apps} go={go} userName={effectiveUserName} />
+        return last ? (
+          <Result
+            app={last}
+            go={go}
+            onNavigateRoute={navigateRoute}
+            onUpdateApp={(updated) => {
+              setLast(updated)
+              setApps((prev) => [updated, ...prev.filter((a) => a.id !== updated.id)])
+            }}
+          />
+        ) : (
+          <Dashboard apps={apps} go={go} userName={effectiveUserName} />
+        )
       case 'history':
         return <HistoryPage apps={apps} />
       case 'insights':

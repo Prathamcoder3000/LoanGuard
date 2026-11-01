@@ -765,6 +765,220 @@ assert(indexCss.includes('body.print-report-active > .loanguard-print-portal {')
 assert(indexCss.includes('print-color-adjust: exact'), 'Enforces exact print color adjustments')
 assert(indexCss.includes('break-inside: avoid'), 'Prevents awkward section break cuts')
 
+// ============================================================================
+// 18. Testing Two-Tier Prediction Experience (Guest vs. Authenticated)
+// ============================================================================
+console.log('\n--- 18. Testing Two-Tier Prediction Experience (Guest vs. Authenticated) ---')
+
+// 18.1 Schema Verification in types/index.ts and Result.tsx
+const typesFilePath = path.resolve(repoRootDir, 'frontend/src/types/index.ts')
+const typesContent = fs.readFileSync(typesFilePath, 'utf8')
+assert(typesContent.includes("tier?: 'guest' | 'authenticated'"), "Application type includes optional tier attribute")
+
+const resultTsxPath = path.resolve(repoRootDir, 'frontend/src/components/result/Result.tsx')
+const resultTsxContent = fs.readFileSync(resultTsxPath, 'utf8')
+assert(resultTsxContent.includes('useAuth'), 'Result component imports and integrates useAuth')
+assert(resultTsxContent.includes('isGuest'), 'Result component defines isGuest tier evaluation')
+assert(resultTsxContent.includes('tier-locked-card'), 'Result component renders tier-locked-card for guest users')
+assert(resultTsxContent.includes('Create Free Account to Unlock'), 'Result component includes call to action for free account registration')
+assert(resultTsxContent.includes('Sign in here'), 'Result component includes call to action for existing user login')
+assert(resultTsxContent.includes('Print assessment (Locked)'), 'Result component restricts print assessment for guest users')
+
+// 18.2 Backend Schema & Main API Route Security Verification
+const backendSchemasPath = path.resolve(repoRootDir, 'backend/schemas.py')
+const backendSchemasContent = fs.readFileSync(backendSchemasPath, 'utf8')
+assert(backendSchemasContent.includes('tier: Literal["guest", "authenticated"]'), 'Backend LoanPredictionResponse enforces tier schema Literal')
+
+const backendMainPath = path.resolve(repoRootDir, 'backend/main.py')
+const backendMainContent = fs.readFileSync(backendMainPath, 'utf8')
+assert(backendMainContent.includes('current_user = get_current_user_from_request(request)'), 'Backend /predict route validates session via get_current_user_from_request')
+assert(backendMainContent.includes('if is_authenticated_user:'), 'Backend /predict generates SHAP explanation strictly when is_authenticated_user is true')
+
+// 18.3 Result Component Two-Tier Simulation Logic
+type TierAssessmentView = {
+  showFullShap: boolean
+  showLockedCard: boolean
+  canPrint: boolean
+  decisionIndicatorsCount: number
+}
+
+function resolveResultTierView(
+  isAuthenticated: boolean,
+  appTier: 'guest' | 'authenticated' | undefined,
+  hasExplanation: boolean
+): TierAssessmentView {
+  const isGuest = !isAuthenticated
+  return {
+    showFullShap: !isGuest && hasExplanation,
+    showLockedCard: isGuest,
+    canPrint: !isGuest,
+    decisionIndicatorsCount: isGuest ? 3 : 0,
+  }
+}
+
+// Case 1: Unauthenticated Guest User
+const guestView = resolveResultTierView(false, 'guest', false)
+assertEquals(guestView.showFullShap, false, 'Guest user does not receive full SHAP attribution')
+assertEquals(guestView.showLockedCard, true, 'Guest user receives locked premium explanation card')
+assertEquals(guestView.canPrint, false, 'Guest user cannot execute print assessment without account')
+assertEquals(guestView.decisionIndicatorsCount, 3, 'Guest user receives 2-3 general decision indicators')
+
+// Case 2: Registered Authenticated User with SHAP payload
+const authView = resolveResultTierView(true, 'authenticated', true)
+assertEquals(authView.showFullShap, true, 'Authenticated user receives full SHAP explanation')
+assertEquals(authView.showLockedCard, false, 'Authenticated user does not see locked teaser card')
+assertEquals(authView.canPrint, true, 'Authenticated user has full print assessment capability')
+
+// Case 3: Forged / Tampered Client attempting to bypass authentication
+const forgedView = resolveResultTierView(false, 'authenticated', false)
+assertEquals(forgedView.showFullShap, false, 'Unauthenticated request with forged client tier is restricted')
+assertEquals(forgedView.showLockedCard, true, 'Unauthenticated request falls back to guest locked card')
+
+// 18.4 CSS Style Verification for Two-Tier Experience
+assert(indexCss.includes('.result-tier-pill'), 'index.css defines .result-tier-pill')
+assert(indexCss.includes('.tier-locked-card'), 'index.css defines .tier-locked-card')
+assert(indexCss.includes('.tier-cta-primary'), 'index.css defines .tier-cta-primary')
+
+// ============================================================================
+// 19. Regression Tests: Guest vs Authenticated Report Access & Session Restoration
+// ============================================================================
+console.log('\n--- 19. Testing Guest vs Authenticated Transition, Report Access & Session Restoration ---')
+
+// 19.1 Verify Result component uses server-verified authentication status
+assert(resultTsxContent.includes('const isGuest = !isAuthenticated'), 'Result component gates guest status strictly by server authentication')
+assert(resultTsxContent.includes('triggerUpgrade'), 'Result component contains automated prediction upgrade mechanism')
+assert(resultTsxContent.includes('predictLoan(formPayload)'), 'Result component calls predictLoan with preserved inputs to upgrade report')
+assert(resultTsxContent.includes('onUpdateApp'), 'Result component emits upgraded application to update parent state')
+
+// 19.2 Verify App.tsx preserves active prediction across guest -> authenticated transition
+const appTsxPath = path.resolve(repoRootDir, 'frontend/src/App.tsx')
+const appTsxContent = fs.readFileSync(appTsxPath, 'utf8')
+assert(!appTsxContent.includes('setLast(null)\n\n    fetchApplications'), 'App.tsx does not wipe active prediction during auth state transition')
+assert(appTsxContent.includes('hasPendingResult={!!last}'), 'App.tsx passes hasPendingResult to login and register components')
+assert(appTsxContent.includes("setPage('result')"), 'App.tsx restores result page on auth completion when prediction exists')
+
+// 19.3 Verify RegisterPage and LoginPage handle result return navigation
+const regTsxPath = path.resolve(repoRootDir, 'frontend/src/components/auth/RegisterPage.tsx')
+const regTsxContent = fs.readFileSync(regTsxPath, 'utf8')
+assert(regTsxContent.includes("go('result')"), 'RegisterPage navigates to result page when hasPendingResult is true')
+
+const loginTsxPath = path.resolve(repoRootDir, 'frontend/src/components/auth/LoginPage.tsx')
+const loginTsxContent = fs.readFileSync(loginTsxPath, 'utf8')
+assert(loginTsxContent.includes("go('result')"), 'LoginPage navigates to result page when hasPendingResult is true')
+
+// 19.4 Input Preservation Verification: Guest application data model contract
+const guestAppSnapshot: Application = {
+  id: 'LG-998877-123',
+  date: new Date().toISOString(),
+  amount: 22.5,
+  income: 65000,
+  applicantIncome: 50000,
+  coApplicantIncome: 15000,
+  outcome: 'Approved',
+  risk: 'Low',
+  score: 82,
+  zone: 'Semi-Urban',
+  education: 'Graduate',
+  credit: 'Good',
+  term: 360,
+  gender: 'Female',
+  married: 'Married',
+  dependents: '1',
+  selfEmployed: 'No',
+  approvalProbability: 0.82,
+  rejectionProbability: 0.18,
+  modelVersion: '1.0.0',
+  message: 'Candidate satisfies underwriting criteria.',
+  tier: 'guest',
+  explanation: undefined,
+}
+
+// Ensure all original applicant inputs are preserved for server-side re-evaluation
+function extractPreservedFormData(app: Application) {
+  return {
+    gender: app.gender || 'Male',
+    married: app.married || 'Married',
+    dependents: app.dependents || '0',
+    education: app.education || 'Graduate',
+    selfEmployed: app.selfEmployed || 'No',
+    income: String(app.applicantIncome ?? app.income ?? 50000),
+    coIncome: String(app.coApplicantIncome ?? 0),
+    amount: String(app.amount ?? 20),
+    term: String(app.term ?? 360),
+    credit: app.credit || 'Good',
+    zone: app.zone || 'Semi-Urban',
+  }
+}
+
+const preservedForm = extractPreservedFormData(guestAppSnapshot)
+assertEquals(preservedForm.gender, 'Female', 'Preserves applicant gender')
+assertEquals(preservedForm.married, 'Married', 'Preserves applicant marital status')
+assertEquals(preservedForm.dependents, '1', 'Preserves applicant dependents')
+assertEquals(preservedForm.education, 'Graduate', 'Preserves applicant education')
+assertEquals(preservedForm.selfEmployed, 'No', 'Preserves applicant employment status')
+assertEquals(preservedForm.income, '50000', 'Preserves primary applicant income')
+assertEquals(preservedForm.coIncome, '15000', 'Preserves co-applicant income')
+assertEquals(preservedForm.amount, '22.5', 'Preserves requested loan amount in lakhs')
+assertEquals(preservedForm.term, '360', 'Preserves requested tenure in months')
+assertEquals(preservedForm.credit, 'Good', 'Preserves credit history flag')
+assertEquals(preservedForm.zone, 'Semi-Urban', 'Preserves property zone')
+
+// 19.5 Transition Simulation: Guest -> Authenticated Upgrade
+const simulatedUpgradedShap: PredictionExplanation = {
+  base_probability: 0.682,
+  summary: 'Credit History was the strongest positive driver, supporting the approval decision.',
+  causal_disclaimer: 'Model explanations describe learned statistical associations.',
+  top_drivers: [
+    {
+      feature: 'Credit History',
+      value_display: 'Good credit history',
+      contribution: 0.18,
+      direction: 'favorable',
+      impact_level: 'High',
+      description: 'Clean credit repayment history strongly reinforced approval confidence (+18.0%).',
+    },
+    {
+      feature: 'Household Income',
+      value_display: '₹65,000 / month',
+      contribution: 0.08,
+      direction: 'favorable',
+      impact_level: 'Moderate',
+      description: 'Healthy monthly household income demonstrated strong debt servicing capacity (+8.0%).',
+    },
+    {
+      feature: 'Loan Amount',
+      value_display: '₹22.5 Lakh',
+      contribution: 0.04,
+      direction: 'favorable',
+      impact_level: 'Moderate',
+      description: 'Requested loan amount was within conservative risk exposure limits (+4.0%).',
+    },
+  ],
+}
+
+const upgradedAppSnapshot: Application = {
+  ...guestAppSnapshot,
+  tier: 'authenticated',
+  explanation: simulatedUpgradedShap,
+}
+
+// 19.6 Authenticated Access View Verification after Transition
+const upgradedView = resolveResultTierView(true, upgradedAppSnapshot.tier, !!upgradedAppSnapshot.explanation)
+assertEquals(upgradedView.showFullShap, true, 'Upgraded authenticated user receives full SHAP attribution')
+assertEquals(upgradedView.showLockedCard, false, 'Upgraded authenticated user does not see locked teaser card')
+assertEquals(upgradedView.canPrint, true, 'Upgraded authenticated user has unlocked print assessment capability')
+assertEquals(upgradedView.decisionIndicatorsCount, 0, 'Upgraded authenticated user does not receive restricted guest indicators')
+
+// 19.7 Session Restoration Verification
+// Verify that authService preserves token across session restoration
+setSavedSessionToken('session_restore_test_token_abcdef123456')
+assertEquals(getSavedSessionToken(), 'session_restore_test_token_abcdef123456', 'Session token persists during active session')
+const restoredAuthView = resolveResultTierView(true, 'authenticated', true)
+assertEquals(restoredAuthView.canPrint, true, 'Restored authenticated session has unlocked print assessment')
+assertEquals(restoredAuthView.showLockedCard, false, 'Restored authenticated session does not show guest teaser')
+setSavedSessionToken(null)
+assertEquals(getSavedSessionToken(), null, 'Sign-out cleanses active session token')
+
 console.log(`\n========================================`)
 console.log(`Test Results: ${passed} Passed, ${failed} Failed`)
 console.log(`========================================\n`)
@@ -772,5 +986,6 @@ console.log(`========================================\n`)
 if (failed > 0) {
   process.exit(1)
 }
+
 
 

@@ -21,6 +21,7 @@ interface RegisterPageProps {
   go: (page: Page) => void
   dark: boolean
   setDark: (val: boolean | ((prev: boolean) => boolean)) => void
+  hasPendingResult?: boolean
 }
 
 export function RegisterPage({
@@ -28,6 +29,7 @@ export function RegisterPage({
   go,
   dark,
   setDark,
+  hasPendingResult = false,
 }: RegisterPageProps) {
   const { register } = useAuth()
   const [fullName, setFullName] = useState('')
@@ -61,7 +63,11 @@ export function RegisterPage({
     try {
       await register(email, fullName, password)
       onNavigateRoute('app')
-      go('dashboard')
+      if (hasPendingResult) {
+        go('result')
+      } else {
+        go('dashboard')
+      }
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message)

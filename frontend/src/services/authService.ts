@@ -13,6 +13,7 @@ export interface UserProfile {
   full_name: string
   role: string
   created_at?: string
+  session_token?: string
 }
 
 export interface AuthResponse {
@@ -22,20 +23,34 @@ export interface AuthResponse {
   session_token?: string
 }
 
-/**
- * In-memory token storage for automated test runners or headless non-cookie environments.
- * In browser environments, authentication strictly relies on secure HttpOnly, SameSite=Lax
- * cookies managed by the browser engine. Authentication tokens are NEVER exposed to JavaScript
- * or persisted to localStorage / sessionStorage.
- */
+const SESSION_TOKEN_STORAGE_KEY = 'loanguard_session_token'
 let inMemoryToken: string | null = null
 
 export function getSavedSessionToken(): string | null {
-  return inMemoryToken
+  if (inMemoryToken) return inMemoryToken
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      return sessionStorage.getItem(SESSION_TOKEN_STORAGE_KEY)
+    }
+  } catch {
+    // Session storage not available
+  }
+  return null
 }
 
 export function setSavedSessionToken(token: string | null): void {
   inMemoryToken = token
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      if (token) {
+        sessionStorage.setItem(SESSION_TOKEN_STORAGE_KEY, token)
+      } else {
+        sessionStorage.removeItem(SESSION_TOKEN_STORAGE_KEY)
+      }
+    }
+  } catch {
+    // Session storage not available
+  }
 }
 
 /**
@@ -132,6 +147,9 @@ export async function fetchCurrentUser(): Promise<UserProfile | null> {
     }
 
     const user: UserProfile = await res.json()
+    if (user.session_token) {
+      setSavedSessionToken(user.session_token)
+    }
     return user
   } catch {
     return null

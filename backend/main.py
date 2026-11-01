@@ -454,6 +454,7 @@ def get_current_user(request: Request) -> UserProfileResponse:
         full_name=user["full_name"],
         role=user["role"],
         created_at=user.get("created_at"),
+        session_token=get_session_token_from_request(request),
     )
 
 
@@ -669,19 +670,28 @@ def predict_loan(request: Request, payload: LoanPredictionRequest) -> LoanPredic
                 f"Assessed rejection likelihood is {prob_rejection*100:.1f}% ({indicator_label})."
             )
 
-        # Generate Explainable AI prediction attribution
+        # Authenticated vs Guest Tier Access Control:
+        # Full SHAP feature attribution, portfolio baseline, and key model driver analysis
+        # are reserved exclusively for authenticated users with a verified server session.
+        # Guest/demo callers receive the core predictions (outcome, probabilities, risk tier,
+        # score, decision indicators) with explanation=None and tier="guest".
+        current_user = get_current_user_from_request(request)
+        is_authenticated_user = current_user is not None
+        tier = "authenticated" if is_authenticated_user else "guest"
+
         explanation_payload = None
-        try:
-            explanation_payload = explain_prediction(
-                pipeline=pipeline,
-                mapped_df=mapped_df,
-                raw_inputs=form_dict,
-                explainer=getattr(request.app.state, "explainer", None),
-                approved=approved,
-                top_k=4,
-            )
-        except Exception as expl_err:
-            print(f"[LoanGuard API WARNING] Local explanation generation error: {expl_err}")
+        if is_authenticated_user:
+            try:
+                explanation_payload = explain_prediction(
+                    pipeline=pipeline,
+                    mapped_df=mapped_df,
+                    raw_inputs=form_dict,
+                    explainer=getattr(request.app.state, "explainer", None),
+                    approved=approved,
+                    top_k=4,
+                )
+            except Exception as expl_err:
+                print(f"[LoanGuard API WARNING] Local explanation generation error: {expl_err}")
 
         return LoanPredictionResponse(
             outcome=outcome,
@@ -693,6 +703,7 @@ def predict_loan(request: Request, payload: LoanPredictionRequest) -> LoanPredic
             model_version=model_version,
             message=message,
             explanation=explanation_payload,
+            tier=tier,
         )
 
     except Exception as e:

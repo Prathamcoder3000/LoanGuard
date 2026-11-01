@@ -46,6 +46,7 @@ export type Application = {
   modelVersion?: string
   message?: string
   explanation?: PredictionExplanation
+  tier?: 'guest' | 'authenticated'
 }
 
 export type FormData = {

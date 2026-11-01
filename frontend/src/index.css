@@ -2327,6 +2327,158 @@ tbody tr:hover {
 }
 
 /* ==========================================================================
+   TWO-TIER PREDICTION EXPERIENCE & LOCKED REPORT STYLING
+   ========================================================================== */
+.result-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  width: fit-content;
+}
+
+.result-tier-pill.authenticated {
+  background: rgba(8, 127, 117, 0.12);
+  color: var(--primary);
+  border: 1px solid rgba(8, 127, 117, 0.25);
+}
+
+.result-tier-pill.guest {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.tier-locked-card {
+  margin: 14px 18px 18px;
+  padding: 20px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+.tier-locked-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.tier-lock-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-sm);
+  background: rgba(8, 127, 117, 0.12);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.tier-locked-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.tier-locked-subtitle {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.tier-unlock-features {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.tier-feature-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.tier-feature-item svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.tier-unlock-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+}
+
+.tier-cta-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  background: var(--primary);
+  color: #ffffff;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.tier-cta-primary:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.tier-cta-login {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tier-cta-login button {
+  background: none;
+  border: none;
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.print-lock-notice {
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+}
+
+@media (max-width: 640px) {
+  .tier-unlock-features {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
    INSTITUTIONAL A4 PRINT & PDF EXPORT OPTIMIZATIONS
    ========================================================================== */
 @page {

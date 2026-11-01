@@ -159,6 +159,9 @@ class LoanPredictionResponse(BaseModel):
     explanation: Optional[PredictionExplanation] = Field(
         default=None, description="Local Explainable AI feature attribution explanation"
     )
+    tier: Literal["guest", "authenticated"] = Field(
+        default="guest", description="Access tier of the prediction report ('guest' or 'authenticated')"
+    )
 
 
 class HealthResponse(BaseModel):
@@ -202,6 +205,7 @@ class UserProfileResponse(BaseModel):
     full_name: str
     role: str = "underwriter"
     created_at: Optional[str] = None
+    session_token: Optional[str] = None
 
 
 class AuthResponse(BaseModel):
@@ -229,10 +233,16 @@ class ApplicationRecord(BaseModel):
     education: str
     credit: str
     term: int
+    gender: Optional[str] = None
+    married: Optional[str] = None
+    dependents: Optional[str] = None
+    selfEmployed: Optional[str] = None
     approvalProbability: Optional[float] = None
     rejectionProbability: Optional[float] = None
     modelVersion: Optional[str] = None
     message: Optional[str] = None
+    tier: Optional[Literal["guest", "authenticated"]] = None
+    explanation: Optional[PredictionExplanation] = None
 
 
 class ApplicationListResponse(BaseModel):
@@ -259,10 +269,16 @@ class ApplicationCreateRequest(BaseModel):
     education: str
     credit: str
     term: int
+    gender: Optional[str] = None
+    married: Optional[str] = None
+    dependents: Optional[str] = None
+    selfEmployed: Optional[str] = None
     approvalProbability: Optional[float] = None
     rejectionProbability: Optional[float] = None
     modelVersion: Optional[str] = None
     message: Optional[str] = None
+    tier: Optional[Literal["guest", "authenticated"]] = None
+    explanation: Optional[PredictionExplanation] = None
 
 
 class ApplicationDeleteResponse(BaseModel):

@@ -1,33 +1,131 @@
-import type { Application, FeatureContribution, Page } from '../../types'
+import { useCallback, useEffect, useState } from 'react'
+import type { Application, FeatureContribution, FormData, Page } from '../../types'
 import {
+  ArrowRight,
+  BarChart3,
   Check,
+  CheckCircle2,
   Clock3,
+  Compass,
   History,
   Info,
+  Layers,
+  Lock,
   Plus,
   Printer,
   Sparkles,
   TrendingDown,
   TrendingUp,
+  UserPlus,
   X,
 } from 'lucide-react'
 import { Badge } from '../common/Badge'
 import { CardHead } from '../common/CardHead'
 import { formatINR } from '../../utils/finance'
 import { ApplicationPrintReportPortal } from '../common/ApplicationPrintReport'
+import { useAuth } from '../../context/AuthContext'
+import { predictLoan } from '../../services/predictionService'
+import { saveApplication } from '../../services/applicationService'
 
 type ResultProps = {
   app: Application
   go: (p: Page) => void
+  onNavigateRoute?: (route: 'landing' | 'login' | 'register' | 'app') => void
+  onUpdateApp?: (updated: Application) => void
 }
 
-export function Result({ app, go }: ResultProps) {
-  const approved = app.outcome === 'Approved'
-  const explanation = app.explanation
+export function Result({ app: initialApp, go, onNavigateRoute, onUpdateApp }: ResultProps) {
+  const { isAuthenticated, loading: authLoading } = useAuth()
+  const [currentApp, setCurrentApp] = useState<Application>(initialApp)
+  const [upgrading, setUpgrading] = useState(false)
+  const [upgradeError, setUpgradeError] = useState<string | null>(null)
+
+  // Keep internal app synced if prop changes
+  useEffect(() => {
+    setCurrentApp(initialApp)
+  }, [initialApp])
+
+  // Automatically upgrade guest prediction to authenticated report with genuine TreeSHAP
+  // when an authenticated user views an application without explanation.
+  const triggerUpgrade = useCallback(
+    async (appToUpgrade: Application) => {
+      setUpgrading(true)
+      setUpgradeError(null)
+
+      try {
+        const formPayload: FormData = {
+          gender: appToUpgrade.gender || 'Male',
+          married: appToUpgrade.married || 'Married',
+          dependents: appToUpgrade.dependents || '0',
+          education: appToUpgrade.education || 'Graduate',
+          selfEmployed: appToUpgrade.selfEmployed || 'No',
+          income: String(appToUpgrade.applicantIncome ?? appToUpgrade.income ?? 50000),
+          coIncome: String(appToUpgrade.coApplicantIncome ?? 0),
+          amount: String(appToUpgrade.amount ?? 20),
+          term: String(appToUpgrade.term ?? 360),
+          credit: appToUpgrade.credit || 'Good',
+          zone: appToUpgrade.zone || 'Semi-Urban',
+        }
+
+        const upgradedData = await predictLoan(formPayload)
+        const merged: Application = {
+          ...appToUpgrade,
+          ...upgradedData,
+          tier: 'authenticated',
+          explanation: upgradedData.explanation,
+        }
+        setCurrentApp(merged)
+        if (onUpdateApp) {
+          onUpdateApp(merged)
+        }
+        try {
+          await saveApplication(merged, true)
+        } catch {
+          // Ignore background save errors
+        }
+      } catch (err: unknown) {
+        console.error('LoanGuard: Failed to upgrade prediction with authenticated SHAP:', err)
+        setUpgradeError(err instanceof Error ? err.message : 'Failed to retrieve Explainable AI assessment.')
+      } finally {
+        setUpgrading(false)
+      }
+    },
+    [onUpdateApp],
+  )
+
+  useEffect(() => {
+    if (authLoading) return
+    if (isAuthenticated && !currentApp.explanation && !upgrading && !upgradeError) {
+      triggerUpgrade(currentApp)
+    }
+  }, [authLoading, isAuthenticated, currentApp, upgrading, upgradeError, triggerUpgrade])
+
+  // Access Tier Evaluation:
+  // Access is strictly determined by verified server-side authentication status.
+  // Guests are restricted; authenticated users always receive the full premium report.
+  const isGuest = !isAuthenticated
+  const approved = currentApp.outcome === 'Approved'
+  const explanation = currentApp.explanation
   const probabilityPct =
-    app.approvalProbability !== undefined
-      ? (app.approvalProbability * 100).toFixed(1)
-      : String(app.score)
+    currentApp.approvalProbability !== undefined
+      ? (currentApp.approvalProbability * 100).toFixed(1)
+      : String(currentApp.score)
+
+  const handleRegisterClick = () => {
+    if (onNavigateRoute) {
+      onNavigateRoute('register')
+    } else {
+      window.location.pathname = '/register'
+    }
+  }
+
+  const handleLoginClick = () => {
+    if (onNavigateRoute) {
+      onNavigateRoute('login')
+    } else {
+      window.location.pathname = '/login'
+    }
+  }
 
   return (
     <>
@@ -36,12 +134,28 @@ export function Result({ app, go }: ResultProps) {
         <div className="result-symbol" aria-hidden="true">
           {approved ? <Check /> : <X />}
         </div>
-        <span className="eyebrow">
-          {app.modelVersion ? `ML MODEL v${app.modelVersion} PREDICTION RESULT` : 'PREDICTION RESULT'}
-        </span>
-        <h1>{app.outcome}</h1>
+        <div className="flex items-center justify-center gap-2 mb-2">
+          <span className="eyebrow m-0">
+            {currentApp.modelVersion ? `ML MODEL v${currentApp.modelVersion} PREDICTION RESULT` : 'PREDICTION RESULT'}
+          </span>
+          <span
+            className={`result-tier-pill ${isGuest ? 'guest' : 'authenticated'}`}
+            title={isGuest ? 'Limited guest evaluation report' : 'Complete premium explainability assessment'}
+          >
+            {isGuest ? (
+              <>
+                <Lock size={11} /> Guest Report
+              </>
+            ) : (
+              <>
+                <Sparkles size={11} /> Premium Assessment
+              </>
+            )}
+          </span>
+        </div>
+        <h1>{currentApp.outcome}</h1>
         <p>
-          {app.message ||
+          {currentApp.message ||
             (approved
               ? 'The applicant satisfies machine learning underwriting criteria.'
               : 'The applicant does not satisfy current underwriting threshold.')}
@@ -51,23 +165,23 @@ export function Result({ app, go }: ResultProps) {
         <div className="result-pillars-grid" aria-label="Key decision indicators">
           <div className="result-pillar-card">
             <span className="pillar-label">Predicted Decision</span>
-            <strong className={`pillar-val ${approved ? 'text-green' : 'text-red'}`}>{app.outcome}</strong>
+            <strong className={`pillar-val ${approved ? 'text-green' : 'text-red'}`}>{currentApp.outcome}</strong>
             <span className="pillar-sub">ML Classification</span>
           </div>
 
           <div className="result-pillar-card">
             <span className="pillar-label">Approval Probability</span>
             <strong className="pillar-val">{probabilityPct}%</strong>
-            <span className="pillar-sub">Calibrated TreeSHAP</span>
+            <span className="pillar-sub">Calibrated Probability</span>
           </div>
 
           <div className="result-pillar-card">
             <span className="pillar-label">Risk Tier Category</span>
-            <strong className="pillar-val">{app.risk} Risk</strong>
+            <strong className="pillar-val">{currentApp.risk} Risk</strong>
             <span className="pillar-sub">
-              {app.risk === 'Low'
+              {currentApp.risk === 'Low'
                 ? 'Prime tier'
-                : app.risk === 'High'
+                : currentApp.risk === 'High'
                 ? 'High volatility'
                 : 'Standard review'}
             </span>
@@ -77,29 +191,29 @@ export function Result({ app, go }: ResultProps) {
         <div
           className="score-line"
           role="progressbar"
-          aria-valuenow={app.score}
+          aria-valuenow={currentApp.score}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label={`Underwriting approval score: ${app.score} out of 100`}
+          aria-label={`Underwriting approval score: ${currentApp.score} out of 100`}
         >
-          <span style={{ width: `${app.score}%` }} />
+          <span style={{ width: `${currentApp.score}%` }} />
         </div>
         <div className="score-meta">
-          <strong>Underwriting score: {app.score}/100</strong>
-          {app.approvalProbability !== undefined && (
+          <strong>Underwriting score: {currentApp.score}/100</strong>
+          {currentApp.approvalProbability !== undefined && (
             <span style={{ fontSize: '12px', color: 'var(--muted)', fontWeight: 600 }}>
-              Calibrated ML Probability: {(app.approvalProbability * 100).toFixed(1)}%
+              Calibrated ML Probability: {(currentApp.approvalProbability * 100).toFixed(1)}%
             </span>
           )}
           <Badge
             text={
-              app.risk === 'Low'
+              currentApp.risk === 'Low'
                 ? 'Low Risk Tier'
-                : app.risk === 'High'
+                : currentApp.risk === 'High'
                 ? 'High Risk Tier'
                 : 'Moderate Risk Tier'
             }
-            tone={app.risk === 'Low' ? 'green' : app.risk === 'High' ? 'red' : 'amber'}
+            tone={currentApp.risk === 'Low' ? 'green' : currentApp.risk === 'High' ? 'red' : 'amber'}
           />
         </div>
       </div>
@@ -107,11 +221,25 @@ export function Result({ app, go }: ResultProps) {
       <div className="result-grid">
         <div className="card">
           <CardHead
-            title="Explainable AI & Key Decision Drivers"
-            subtitle="Local TreeSHAP attributions showing directional influence on approval probability"
+            title={isGuest ? 'General Decision Indicators' : 'Explainable AI & Key Decision Drivers'}
+            subtitle={
+              isGuest
+                ? 'High-level application attributes assessed by the underwriting pipeline'
+                : 'Local TreeSHAP attributions showing directional influence on approval probability'
+            }
           />
 
-          {explanation ? (
+          {upgrading ? (
+            <div className="p-8 flex flex-col items-center justify-center text-center">
+              <div
+                className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-full animate-spin mb-3"
+                role="status"
+                aria-label="Generating explainable AI assessment"
+              />
+              <strong className="text-sm text-[var(--text)]">Unlocking Explainable AI Assessment...</strong>
+              <p className="text-xs text-[var(--muted)] mt-1">Generating verified TreeSHAP local feature attribution from the underwriting model.</p>
+            </div>
+          ) : !isGuest && explanation ? (
             <>
               {/* Plain-English Executive Summary Banner */}
               <div className="xai-summary-banner">
@@ -129,9 +257,9 @@ export function Result({ app, go }: ResultProps) {
                 <span>
                   Assessed Approval Probability:{' '}
                   <strong>
-                    {app.approvalProbability !== undefined
-                      ? `${(app.approvalProbability * 100).toFixed(1)}%`
-                      : `${app.score}%`}
+                    {currentApp.approvalProbability !== undefined
+                      ? `${(currentApp.approvalProbability * 100).toFixed(1)}%`
+                      : `${currentApp.score}%`}
                   </strong>
                 </span>
               </div>
@@ -153,40 +281,110 @@ export function Result({ app, go }: ResultProps) {
                 </div>
               </div>
             </>
-          ) : (
-            /* Fallback Profile Indicators */
-            <div className="factors">
-              <Factor
-                good={app.credit === 'Good'}
-                title="Credit context"
-                text={`${app.credit} credit history selected`}
-              />
-              <Factor
-                good={app.income >= 50000}
-                title="Household income"
-                text={`${formatINR(app.income)} per month`}
-              />
-              <Factor
-                good={app.amount <= 25}
-                title="Requested amount"
-                text={`${formatINR(app.amount * 100000)} over ${app.term / 12} years`}
-              />
-              <Factor
-                good={app.zone !== 'Rural'}
-                title="Property zone"
-                text={`${app.zone} property area`}
-              />
+          ) : !isGuest && upgradeError ? (
+            <div className="p-6 text-center space-y-3">
+              <p className="text-xs text-[var(--declined)]">Could not load TreeSHAP attribution: {upgradeError}</p>
+              <button
+                type="button"
+                onClick={() => triggerUpgrade(currentApp)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-text)] font-medium text-xs hover:bg-[var(--primary-hover)] cursor-pointer"
+              >
+                Retry Generating Assessment
+              </button>
             </div>
+          ) : (
+            /* Guest / Demo Limited Experience */
+            <>
+              {/* Only 2-3 general decision indicators */}
+              <div className="factors">
+                <Factor
+                  good={currentApp.credit === 'Good'}
+                  title="Credit context"
+                  text={`${currentApp.credit} credit profile selected`}
+                />
+                <Factor
+                  good={currentApp.income >= 50000}
+                  title="Household income"
+                  text={`${formatINR(currentApp.income)} total monthly capacity`}
+                />
+                <Factor
+                  good={currentApp.amount <= 25}
+                  title="Requested principal"
+                  text={`${formatINR(currentApp.amount * 100000)} exposure over ${currentApp.term / 12} yrs`}
+                />
+              </div>
+
+              {/* Tasteful Locked Premium Section */}
+              <div className="tier-locked-card" role="region" aria-label="Premium Explainable AI features">
+                <div className="tier-locked-header">
+                  <div className="tier-lock-icon" aria-hidden="true">
+                    <Lock size={20} />
+                  </div>
+                  <div>
+                    <div className="tier-locked-title">Unlock Full Explainable AI Assessment</div>
+                    <div className="tier-locked-subtitle">
+                      Guest reports provide introductory scores. Create a free account to access
+                      individual TreeSHAP feature attributions, portfolio comparisons, and audited model drivers.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="tier-unlock-features">
+                  <div className="tier-feature-item">
+                    <CheckCircle2 size={15} />
+                    <span>Exact SHAP feature contribution percentages</span>
+                  </div>
+                  <div className="tier-feature-item">
+                    <TrendingUp size={15} />
+                    <span>Directional positive & negative impact bars</span>
+                  </div>
+                  <div className="tier-feature-item">
+                    <BarChart3 size={15} />
+                    <span>Portfolio baseline vs assessed probability</span>
+                  </div>
+                  <div className="tier-feature-item">
+                    <Compass size={15} />
+                    <span>Key Model Driver & plain-English narrative</span>
+                  </div>
+                  <div className="tier-feature-item">
+                    <Layers size={15} />
+                    <span>Qualitative high/moderate impact tiers</span>
+                  </div>
+                  <div className="tier-feature-item">
+                    <Printer size={15} />
+                    <span>Institutional A4 PDF evaluation export</span>
+                  </div>
+                </div>
+
+                <div className="tier-unlock-actions">
+                  <button
+                    type="button"
+                    className="tier-cta-primary"
+                    onClick={handleRegisterClick}
+                  >
+                    <UserPlus size={16} />
+                    Create Free Account to Unlock
+                    <ArrowRight size={15} />
+                  </button>
+                  <div className="tier-cta-login">
+                    Already registered?{' '}
+                    <button type="button" onClick={handleLoginClick}>
+                      Sign in here
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </>
           )}
         </div>
 
         <div className="card summary">
           <CardHead title="Application summary" subtitle="Details of submitted profile" />
-          <SummaryRow label="Reference ID" value={app.id} />
-          {app.approvalProbability !== undefined && (
-            <SummaryRow label="Approval probability" value={`${(app.approvalProbability * 100).toFixed(1)}%`} />
+          <SummaryRow label="Reference ID" value={currentApp.id} />
+          {currentApp.approvalProbability !== undefined && (
+            <SummaryRow label="Approval probability" value={`${(currentApp.approvalProbability * 100).toFixed(1)}%`} />
           )}
-          {explanation && (
+          {!isGuest && explanation && (
             <SummaryRow
               label="Portfolio baseline"
               value={`${(explanation.base_probability * 100).toFixed(1)}%`}
@@ -194,29 +392,42 @@ export function Result({ app, go }: ResultProps) {
           )}
           <SummaryRow
             label="Assessed risk tier"
-            value={`${app.risk} risk`}
+            value={`${currentApp.risk} risk`}
           />
-          {app.modelVersion && (
-            <SummaryRow label="Model version" value={`v${app.modelVersion}`} />
+          {currentApp.modelVersion && (
+            <SummaryRow label="Model version" value={`v${currentApp.modelVersion}`} />
           )}
-          <SummaryRow label="Loan amount" value={formatINR(app.amount * 100000)} />
-          <SummaryRow label="Household income" value={`${formatINR(app.income)} / mo`} />
-          <SummaryRow label="Term" value={`${app.term / 12} years (${app.term} months)`} />
-          <SummaryRow label="Property zone" value={app.zone} />
-          <SummaryRow label="Education" value={app.education} />
+          <SummaryRow label="Loan amount" value={formatINR(currentApp.amount * 100000)} />
+          <SummaryRow label="Household income" value={`${formatINR(currentApp.income)} / mo`} />
+          <SummaryRow label="Term" value={`${currentApp.term / 12} years (${currentApp.term} months)`} />
+          <SummaryRow label="Property zone" value={currentApp.zone} />
+          <SummaryRow label="Education" value={currentApp.education} />
         </div>
       </div>
 
       <div className="result-actions">
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => window.print()}
-          title="Print or save PDF assessment"
-        >
-          <Printer size={16} />
-          Print assessment
-        </button>
+        {isGuest ? (
+          <button
+            type="button"
+            className="secondary"
+            onClick={handleRegisterClick}
+            title="Create an account to print or download PDF assessment reports"
+          >
+            <Lock size={15} />
+            Print assessment (Locked)
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => window.print()}
+            disabled={upgrading}
+            title="Print or save PDF assessment"
+          >
+            <Printer size={16} />
+            Print assessment
+          </button>
+        )}
         <button className="secondary" onClick={() => go('history')}>
           <History size={16} />
           View in history
@@ -231,8 +442,8 @@ export function Result({ app, go }: ResultProps) {
       </div>
     </div>
 
-    {/* Dedicated Institutional A4 Print Document Portal */}
-    <ApplicationPrintReportPortal app={app} />
+    {/* Dedicated Institutional A4 Print Document Portal (Available for Authenticated Users) */}
+    {!isGuest && <ApplicationPrintReportPortal app={currentApp} />}
   </>
   )
 }
