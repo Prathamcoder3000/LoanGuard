@@ -581,12 +581,17 @@ assertEquals(searchZoneSemiUrban[0].id, 'TEST-2', 'Zone match correctly returns 
 // --- 15. Testing Brand Identity Assets & Logo Integration (Phase 15) ---
 console.log('\n--- 15. Testing Brand Identity Assets & Logo Integration (Phase 15) ---')
 
-const baseDir = fs.existsSync(path.resolve(process.cwd(), 'public/assets'))
+// Reliable root-relative resolution regardless of whether cwd is repo root or frontend workspace
+const repoRootDir = fs.existsSync(path.resolve(process.cwd(), 'frontend/public/assets'))
   ? process.cwd()
-  : path.resolve(process.cwd(), 'frontend')
+  : fs.existsSync(path.resolve(process.cwd(), '../frontend/public/assets'))
+  ? path.resolve(process.cwd(), '..')
+  : fs.existsSync(path.resolve(process.cwd(), 'public/assets'))
+  ? path.resolve(process.cwd(), '..')
+  : process.cwd()
 
-const publicAssetsDir = path.resolve(baseDir, 'public/assets')
-const publicDir = path.resolve(baseDir, 'public')
+const publicAssetsDir = path.resolve(repoRootDir, 'frontend/public/assets')
+const publicDir = path.resolve(repoRootDir, 'frontend/public')
 
 // 15.1 Brand asset file existence
 const darkLogoPath = path.join(publicAssetsDir, 'loanguard-dark.png')
@@ -603,10 +608,23 @@ assert(fs.existsSync(lightIconPath), 'Brand asset loanguard-icon-light.png exist
 assert(fs.existsSync(faviconPath), 'Favicon PNG exists in frontend/public')
 assert(fs.existsSync(faviconSvgPath), 'Favicon SVG exists in frontend/public')
 
-// 15.2 File sizes are positive and non-empty
-assert(fs.statSync(darkLogoPath).size > 1000, 'loanguard-dark.png is non-empty valid image asset')
-assert(fs.statSync(lightLogoPath).size > 1000, 'loanguard-light.png is non-empty valid image asset')
-assert(fs.statSync(faviconPath).size > 500, 'favicon.png is non-empty valid image asset')
+// 15.2 File sizes are positive and non-empty genuine image assets
+// PNG magic bytes header check (\x89PNG\r\n\x1a\n) ensuring genuine binary image files rather than pointer stubs
+const isPngHeader = (filePath: string): boolean => {
+  try {
+    const buf = Buffer.alloc(8)
+    const fd = fs.openSync(filePath, 'r')
+    fs.readSync(fd, buf, 0, 8, 0)
+    fs.closeSync(fd)
+    return buf.equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  } catch {
+    return false
+  }
+}
+
+assert(fs.statSync(darkLogoPath).size > 1000 && isPngHeader(darkLogoPath), 'loanguard-dark.png is non-empty valid image asset')
+assert(fs.statSync(lightLogoPath).size > 1000 && isPngHeader(lightLogoPath), 'loanguard-light.png is non-empty valid image asset')
+assert(fs.statSync(faviconPath).size > 500 && isPngHeader(faviconPath), 'favicon.png is non-empty valid image asset')
 
 // 15.3 Theme-aware logo asset resolution logic
 function resolveLogoAsset(variant: 'horizontal' | 'icon' | 'full', isDark: boolean): string {
@@ -685,7 +703,7 @@ assertEquals(displayedValues[3], '-4.4%', 'Fourth driver preserves exact un-norm
 console.log('\n--- 17. Testing Dedicated Professional Print & PDF Assessment Report (Phase 17) ---')
 
 // 17.1 Component source existence and export verification
-const printReportPath = path.resolve(process.cwd(), 'frontend/src/components/common/ApplicationPrintReport.tsx')
+const printReportPath = path.resolve(repoRootDir, 'frontend/src/components/common/ApplicationPrintReport.tsx')
 assert(fs.existsSync(printReportPath), 'ApplicationPrintReport.tsx exists in frontend/src/components/common')
 
 const printReportCode = fs.readFileSync(printReportPath, 'utf8')
@@ -737,7 +755,7 @@ assertEquals(formatProfileField(undefined), 'Not specified', 'Handles undefined 
 assertEquals(formatProfileField(''), 'Not specified', 'Handles empty string optional field cleanly')
 
 // 17.6 Print CSS Rules Verification
-const indexCssPath = path.resolve(process.cwd(), 'frontend/src/index.css')
+const indexCssPath = path.resolve(repoRootDir, 'frontend/src/index.css')
 const indexCss = fs.readFileSync(indexCssPath, 'utf8')
 
 assert(indexCss.includes('@page {'), 'index.css defines @page rule')
